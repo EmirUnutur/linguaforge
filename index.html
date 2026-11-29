@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LinguaForge — B1 → C1 İngilizce Ustalık Stüdyosu</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles/main.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Navigation Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none">
+            <rect x="2" y="2" width="28" height="28" rx="9" fill="currentColor" opacity="0.12"/>
+            <path d="M9 22V10h4.2c3.2 0 5.3 1.8 5.3 4.6 0 2.9-2.1 4.8-5.3 4.8H11.8V22H9zm2.8-5h1.3c1.6 0 2.5-.8 2.5-2.3 0-1.5-.9-2.2-2.5-2.2h-1.3V17z" fill="currentColor"/>
+            <circle cx="22.5" cy="20.5" r="2.5" fill="var(--accent-gold)"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-name">LinguaForge</div>
+          <div class="brand-sub">B1 → C1 Mastery Studio</div>
+        </div>
+        <button class="icon-btn mobile-only" id="closeSidebarBtn" aria-label="Menüyü kapat">✕</button>
+      </div>
+
+      <!-- Mini Gamification Card -->
+      <div class="sidebar-stats" id="sidebarStats"></div>
+
+      <!-- Primary Navigation -->
+      <nav class="nav-list" id="navList" aria-label="Ana menü">
+        <button class="nav-item active" data-view="dashboard">
+          <span class="nav-icon">◈</span>
+          <span class="nav-label">Ana Panel</span>
+        </button>
+        <button class="nav-item" data-view="sentences">
+          <span class="nav-icon">⇄</span>
+          <span class="nav-label">Cümle Çeviri</span>
+          <span class="nav-badge" id="badge-sentences"></span>
+        </button>
+        <button class="nav-item" data-view="vocabulary">
+          <span class="nav-icon">❖</span>
+          <span class="nav-label">Kelime Kartları</span>
+          <span class="nav-badge" id="badge-vocabulary"></span>
+        </button>
+        <button class="nav-item" data-view="cloze">
+          <span class="nav-icon">◫</span>
+          <span class="nav-label">Bağlam & Tuzak Avı</span>
+        </button>
+        <button class="nav-item" data-view="expressions">
+          <span class="nav-icon">✦</span>
+          <span class="nav-label">Deyim & Phrasal Verb</span>
+        </button>
+        <button class="nav-item" data-view="media">
+          <span class="nav-icon">◎</span>
+          <span class="nav-label">Etkileşimli Okuma</span>
+        </button>
+        <button class="nav-item" data-view="studio">
+          <span class="nav-icon">＋</span>
+          <span class="nav-label">Kartlarım & Rozetler</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="source-pill">
+          <span>Oxford 5000 · AWL · CEFR</span>
+        </div>
+        <button class="ghost-btn full-width" id="openShortcutsBtn">
+          <span>⌨</span> Kısayollar & Metodoloji
+        </button>
+      </div>
+    </aside>
+
+    <!-- Mobile Backdrop -->
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    <!-- Main Workspace -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn mobile-only" id="openSidebarBtn" aria-label="Menüyü aç">☰</button>
+          <div class="page-heading">
+            <h1 id="topbarTitle">Ana Panel</h1>
+            <span class="page-subtitle" id="topbarSubtitle">Günlük hedeflerin ve akıllı tekrar kuyruğun</span>
+          </div>
+        </div>
+
+        <div class="topbar-controls">
+          <!-- Global CEFR Filter -->
+          <div class="segmented-control" id="globalLevelFilter" role="group" aria-label="CEFR seviye filtresi">
+            <button class="seg-btn active" data-level="ALL">Tümü</button>
+            <button class="seg-btn" data-level="B1">B1</button>
+            <button class="seg-btn" data-level="B2">B2</button>
+            <button class="seg-btn" data-level="C1">C1</button>
+          </div>
+
+          <button class="icon-btn" id="soundToggleBtn" title="Arayüz ses efektleri">🔊</button>
+          <button class="icon-btn" id="themeToggleBtn" title="Tema değiştir">◐</button>
+        </div>
+      </header>
+
+      <main class="view-container" id="viewContainer"></main>
+    </div>
+  </div>
+
+  <!-- Floating Toasts & XP Popups -->
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <!-- Modal Layer -->
+  <div class="modal-overlay hidden" id="modalOverlay" role="dialog" aria-modal="true">
+    <div class="modal-card" id="modalCard">
+      <div class="modal-header">
+        <h3 id="modalTitle">Detay</h3>
+        <button class="icon-btn" id="closeModalBtn" aria-label="Kapat">✕</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
