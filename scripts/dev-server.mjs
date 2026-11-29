@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const ROOT_DIR = path.resolve(__dirname, '..');
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -24,10 +25,10 @@ const PORT = Number(process.env.PORT) || 3456;
 const server = http.createServer((req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
   const safePath = path.normalize(urlPath).replace(/^(\.\.[/\\])+/, '');
-  let filePath = path.join(__dirname, safePath === '/' ? 'index.html' : safePath);
+  let filePath = path.join(ROOT_DIR, safePath === '/' ? 'index.html' : safePath);
 
   if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
-    filePath = path.join(__dirname, 'index.html');
+    filePath = path.join(ROOT_DIR, 'index.html');
   }
 
   const ext = path.extname(filePath).toLowerCase();

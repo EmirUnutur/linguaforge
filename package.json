@@ -1,10 +1,10 @@
 {
   "name": "linguaforge-b1-c1",
   "version": "1.0.0",
-  "description": "B1-C1 Turkish to English mastery web studio with SRS flashcards, active translation diff, cloze arena, idioms, interactive reader, and dictation.",
+  "description": "B1-C1 Turkish to English mastery web studio with SRS flashcards, active translation diff, cloze arena, idioms, and interactive reader.",
   "type": "module",
   "scripts": {
-    "start": "node server.mjs",
-    "dev": "node server.mjs"
+    "start": "node scripts/dev-server.mjs",
+    "dev": "node scripts/dev-server.mjs"
   }
 }
