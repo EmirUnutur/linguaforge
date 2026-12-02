@@ -126,8 +126,8 @@ function logMistake(payload) {
   refreshChrome();
 }
 
-function openTeacher(bandId = null) {
-  if (bandId) setTeacherBand(bandId);
+function openTeacher(bandId = null, unitId = null) {
+  if (bandId) setTeacherBand(bandId, unitId);
   navigate('teacher', { rebuild: true });
 }
 
@@ -262,7 +262,7 @@ function openGlobalSearchModal() {
   modalBody.innerHTML = `
     <input type="search" class="text-input full-width" id="globalSearchInput" placeholder="İngilizce/Türkçe kelime, gramer veya sınıf ünitesi ara (ör. mitigate, inversion, LGS, pharmacy)..." autocomplete="off" />
     <div class="search-result-list mt-12" id="globalSearchResults">
-      <div class="small muted">En az 2 karakter yazarak 503 B1–C1 içerik ve 12 Öğretmen ünitesi içinde anında ara.</div>
+      <div class="small muted">En az 2 karakter yazarak 527 B1–C1 içerik, 54 MEB Öğretmen ünitesi ve 432 MEB kelimesi içinde anında ara.</div>
     </div>
   `;
   modalOverlay.classList.remove('hidden');
@@ -274,35 +274,59 @@ function openGlobalSearchModal() {
   const renderResults = (raw) => {
     const q = raw.trim().toLowerCase();
     if (q.length < 2) {
-      resultsEl.innerHTML = `<div class="small muted">Örnek aramalar: <code>mitigate</code>, <code>inversion</code>, <code>come up with</code>, <code>friendship</code>, <code>pharmacy</code></div>`;
+      resultsEl.innerHTML = `<div class="small muted">Örnek aramalar: <code>mitigate</code>, <code>inversion</code>, <code>friendship</code>, <code>planets</code>, <code>democracy</code>, <code>pharmacy</code></div>`;
       return;
     }
 
     const hits = [];
     for (const w of getAllVocab()) {
       if (w.word.toLowerCase().includes(q) || w.tr.toLowerCase().includes(q)) {
-        hits.push({ kind: 'Kelime', level: w.level, title: `${w.word} — ${w.tr}`, sub: w.exampleEn, action: () => navigate('vocabulary') });
+        hits.push({ kind: 'Kelime (B1–C1)', level: w.level, title: `${w.word} — ${w.tr}`, sub: w.exampleEn, action: () => navigate('vocabulary') });
       }
-      if (hits.length >= 6) break;
+      if (hits.length >= 5) break;
     }
     for (const s of getAllSentences()) {
       if (s.en.toLowerCase().includes(q) || s.tr.toLowerCase().includes(q) || s.grammarTag.toLowerCase().includes(q)) {
         hits.push({ kind: 'Cümle', level: s.level, title: s.en, sub: `🇹🇷 ${s.tr} · (${s.grammarTag})`, action: () => navigate('sentences') });
       }
-      if (hits.length >= 11) break;
+      if (hits.length >= 9) break;
     }
     for (const e of EXPRESSIONS_DATA) {
       if (e.en.toLowerCase().includes(q) || e.tr.toLowerCase().includes(q)) {
         hits.push({ kind: 'Kalıp', level: e.level, title: `${e.en} — ${e.tr}`, sub: e.exampleEn, action: () => navigate('expressions') });
       }
-      if (hits.length >= 15) break;
+      if (hits.length >= 12) break;
     }
     for (const b of TEACHER_BANDS) {
       for (const u of b.units) {
-        if (u.title.toLowerCase().includes(q) || u.trTitle.toLowerCase().includes(q) || b.shortLabel.toLowerCase().includes(q)) {
-          hits.push({ kind: `Öğretmen · ${b.shortLabel}`, level: b.cefr, title: `${u.emoji} ${u.title} (${u.trTitle})`, sub: u.grammarBoard.title, action: () => openTeacher(b.id) });
+        if (
+          u.title.toLowerCase().includes(q) ||
+          u.trTitle.toLowerCase().includes(q) ||
+          (u.mebTag && u.mebTag.toLowerCase().includes(q)) ||
+          b.shortLabel.toLowerCase().includes(q)
+        ) {
+          hits.push({
+            kind: `MEB · ${b.shortLabel}`,
+            level: b.cefr,
+            title: `${u.emoji} Ünite ${u.number}: ${u.title} (${u.trTitle})`,
+            sub: u.grammarBoard.title,
+            action: () => openTeacher(b.id, u.id),
+          });
         }
       }
+      for (const fc of b.flashcards) {
+        if (fc.en.toLowerCase().includes(q) || fc.tr.toLowerCase().includes(q)) {
+          hits.push({
+            kind: `MEB Kelime · ${b.shortLabel}`,
+            level: b.cefr,
+            title: `${fc.emoji} ${fc.en} — ${fc.tr}`,
+            sub: fc.example,
+            action: () => openTeacher(b.id, fc.unitId),
+          });
+          if (hits.length >= 20) break;
+        }
+      }
+      if (hits.length >= 20) break;
     }
 
     if (!hits.length) {

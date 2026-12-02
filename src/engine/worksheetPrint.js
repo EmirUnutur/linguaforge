@@ -151,8 +151,18 @@ export function openPrintableWorksheet({ student, band, unit, cards, exercises, 
     <div class="grammar-box">
       <strong>🖍️ ${esc(unit.grammarBoard.title)}</strong>
       ${unit.grammarBoard.formulas
-        .map((f) => `<div class="formula-line"><span class="formula-tag">${esc(f.pattern)}</span> ${esc(f.example)}</div>`)
+        .map((f) => `<div class="formula-line"><span class="formula-tag">${esc(f.pattern)}</span> ${esc(f.example)}${f.tr ? ` <em>(${esc(f.tr)})</em>` : ''}</div>`)
         .join('')}
+      ${
+        unit.teachingGuide?.commonMistakes?.length
+          ? `<div style="margin-top:8px;padding-top:6px;border-top:1px dashed #CBD5E1;font-size:12px;">
+               <strong>⚠️ Dikkat Edilecek Tuzaklar:</strong>
+               ${unit.teachingGuide.commonMistakes
+                 .map((m) => `<div>❌ ${esc(m.wrong)} &nbsp;→&nbsp; ✅ <strong>${esc(m.right)}</strong> (${esc(m.why)})</div>`)
+                 .join('')}
+             </div>`
+          : ''
+      }
     </div>
   `
       : ''
@@ -195,12 +205,18 @@ export function openPrintableWorksheet({ student, band, unit, cards, exercises, 
     .join('')}
 
   ${
-    retryCards.length || student.homeworkText
+    retryCards.length || student.homeworkText || unit?.teachingGuide?.homework
       ? `
     <div class="hw-box">
       <strong>📝 Ev Ödevi & Tekrar Notu</strong>
       ${retryCards.length ? `<div style="margin-top:4px;"><strong>Tekrar Kelimeleri:</strong> ${retryCards.map((c) => `${esc(c.en)} (${esc(c.tr)})`).join(', ')}</div>` : ''}
-      ${student.homeworkText ? `<div style="margin-top:4px;white-space:pre-line;">${esc(student.homeworkText)}</div>` : ''}
+      ${
+        student.homeworkText
+          ? `<div style="margin-top:4px;white-space:pre-line;">${esc(student.homeworkText)}</div>`
+          : unit?.teachingGuide?.homework
+          ? `<div style="margin-top:4px;">${esc(unit.teachingGuide.homework)}</div>`
+          : ''
+      }
     </div>
   `
       : ''

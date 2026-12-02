@@ -107,18 +107,21 @@ export function renderDashboard(container, ctx) {
       <div class="teacher-entry-info">
         <div class="flex-row" style="margin-bottom:6px;">
           <span class="tag-chip accent">👩‍🏫 Öğretmen Alanı · A1 → B1</span>
-          <span class="small muted">${tTotals.units} MEB Ünitesi · ${tTotals.flashcards} Canlı Kart · ${tTotals.exercises} Kutu/Test · ${tTotals.roleplays} Rol Yapma</span>
+          <span class="small muted">${tTotals.grades} Sınıf · ${tTotals.units} MEB Ünitesi · ${tTotals.flashcards} Hedef Kelime · ${tTotals.exercises} Kutu/Test</span>
         </div>
-        <h3 style="margin:0 0 5px;font-size:1.15rem;font-weight:800;">İlkokul & Ortaokul Birebir Ders Stüdyosu (3–8. Sınıf)</h3>
+        <h3 style="margin:0 0 5px;font-size:1.15rem;font-weight:800;">İlkokul & Ortaokul Birebir Ders Stüdyosu (3–8. Sınıf · MEB)</h3>
         <p class="small muted" style="margin:0;">
-          Kişisel B1–C1 çalışmandan tamamen bağımsız! Canlı ders sayacı, öğrenci yıldız ödülleri, öğrenci ekranı modu, Baamboozle tarzı kutu açma oyunu, konuşma çarkı ve tek tıkla WhatsApp ders raporu.
+          Kişisel B1–C1 çalışmandan tamamen bağımsız! MEB müfredatına uyumlu detaylı konu anlatımları, 5 modlu Kelime Öğrenme Stüdyosu, çoklu öğrenci profilleri, Beyaz Tahta, Kutu Oyunu, PDF çalışma kağıdı ve WhatsApp raporu.
         </p>
       </div>
       <div class="teacher-entry-actions">
         <div class="flex-row" style="gap:6px;">
-          <button type="button" class="pill-btn" data-open-teacher="grade-3-4">🎒 3–4. Sınıf (A1)</button>
-          <button type="button" class="pill-btn" data-open-teacher="grade-5-6">⏰ 5–6. Sınıf (A1–A2)</button>
-          <button type="button" class="pill-btn" data-open-teacher="grade-7-8">🎯 7–8. Sınıf (LGS · B1)</button>
+          <button type="button" class="pill-btn" data-open-teacher="grade-3">🏫 3. Sınıf</button>
+          <button type="button" class="pill-btn" data-open-teacher="grade-4">📏 4. Sınıf</button>
+          <button type="button" class="pill-btn" data-open-teacher="grade-5">📅 5. Sınıf</button>
+          <button type="button" class="pill-btn" data-open-teacher="grade-6">🏙️ 6. Sınıf</button>
+          <button type="button" class="pill-btn" data-open-teacher="grade-7">🪐 7. Sınıf</button>
+          <button type="button" class="pill-btn" data-open-teacher="grade-8">🎯 8. Sınıf (LGS)</button>
         </div>
         <button type="button" class="btn btn-primary" data-open-teacher="">👩‍🏫 Öğretmen Alanına Geç →</button>
       </div>

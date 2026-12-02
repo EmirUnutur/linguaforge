@@ -5,13 +5,15 @@
  * Seamlessly migrates single-student v1 state.
  */
 
+import { normalizeTeacherBandId } from '../data/teacherCurriculum.js';
+
 const TEACHER_KEY = 'linguaforge_teacher_v1';
 
-export function createStudentProfile({ id = null, name = 'Örnek Öğrenci', bandId = 'grade-3-4' } = {}) {
+export function createStudentProfile({ id = null, name = 'Örnek Öğrenci', bandId = 'grade-3' } = {}) {
   return {
     id: id || `stu-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     name,
-    bandId,
+    bandId: normalizeTeacherBandId(bandId),
     unitId: 'ALL',
     stars: 0,
     knownCardIds: [],
@@ -20,13 +22,13 @@ export function createStudentProfile({ id = null, name = 'Örnek Öğrenci', ban
     solvedBuilderIds: [],
     homeworkText: '',
     teacherNotes: '',
-    customCards: [], // { id, unitId, emoji, tr, en, example, note }
+    customCards: [], // { id, unitId, emoji, pos, syllables, chunk, tr, en, example, note }
     lessonHistory: [],
   };
 }
 
 export function createDefaultTeacherStore() {
-  const first = createStudentProfile({ id: 'stu-default', name: 'Genel Öğrenci', bandId: 'grade-3-4' });
+  const first = createStudentProfile({ id: 'stu-default', name: 'Genel Öğrenci', bandId: 'grade-3' });
   return {
     version: 2,
     activeStudentId: first.id,
@@ -36,10 +38,12 @@ export function createDefaultTeacherStore() {
 }
 
 function normalizeStudent(raw) {
-  const base = createStudentProfile({ id: raw?.id, name: raw?.name || raw?.studentName || 'Öğrenci', bandId: raw?.bandId || 'grade-3-4' });
+  const cleanBand = normalizeTeacherBandId(raw?.bandId || 'grade-3');
+  const base = createStudentProfile({ id: raw?.id, name: raw?.name || raw?.studentName || 'Öğrenci', bandId: cleanBand });
   return {
     ...base,
     ...raw,
+    bandId: cleanBand,
     name: raw?.name ?? raw?.studentName ?? base.name,
     knownCardIds: Array.isArray(raw?.knownCardIds) ? raw.knownCardIds : [],
     retryCardIds: Array.isArray(raw?.retryCardIds) ? raw.retryCardIds : [],
@@ -106,7 +110,7 @@ export function getActiveStudent(store) {
 }
 
 export function addStudentProfile(store, { name, bandId }) {
-  const stu = createStudentProfile({ name: name.trim() || 'Yeni Öğrenci', bandId: bandId || 'grade-3-4' });
+  const stu = createStudentProfile({ name: name.trim() || 'Yeni Öğrenci', bandId: bandId || 'grade-3' });
   store.students.push(stu);
   store.activeStudentId = stu.id;
   saveTeacherStore(store);

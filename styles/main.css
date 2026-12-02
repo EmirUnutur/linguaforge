@@ -2616,3 +2616,387 @@ button {
     height: 28px;
   }
 }
+
+
+/* ---------- Detailed MEB Lesson Plan & Teaching Guide ---------- */
+.teacher-unit-list {
+  max-height: calc(100vh - 210px);
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.unit-mini-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.unit-mini-bar {
+  flex: 1;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.unit-mini-bar > div {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--success);
+  transition: width 0.25s ease;
+}
+
+.formula-ex-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.formula-tr {
+  font-size: 0.8rem;
+  opacity: 0.86;
+}
+
+.teaching-guide-box {
+  background: var(--bg);
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+}
+
+.guide-label {
+  font-weight: 800;
+  font-size: 0.85rem;
+  color: var(--ink);
+  margin-bottom: 8px;
+}
+
+.guide-steps-list {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.87rem;
+  color: var(--ink-secondary);
+  line-height: 1.6;
+}
+
+.mistake-compare-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mistake-compare-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3.5px solid var(--warning);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+}
+
+.mistake-pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+.mistake-bad {
+  color: var(--danger);
+  text-decoration: line-through;
+}
+
+.mistake-arrow {
+  color: var(--ink-muted);
+}
+
+.mistake-good {
+  color: var(--success);
+}
+
+.ccq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ccq-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+}
+
+.ccq-answer {
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--success-soft);
+  color: var(--success);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.diff-tip-card {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  line-height: 1.5;
+}
+
+.diff-tip-card.support {
+  border-left: 3.5px solid var(--primary);
+}
+
+.diff-tip-card.challenge {
+  border-left: 3.5px solid var(--accent-gold);
+}
+
+.unit-hw-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--primary-soft);
+  border: 1px solid var(--border-strong);
+}
+
+.lesson-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.timeline-step {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  padding: 11px 13px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.timeline-time {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--primary);
+  background: var(--primary-soft);
+  padding: 4px 7px;
+  border-radius: 7px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.timeline-body {
+  min-width: 0;
+}
+
+/* ---------- Teacher Vocabulary Learning Studio ---------- */
+.vocab-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.vocab-study-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.vocab-study-card {
+  display: flex;
+  flex-direction: column;
+  padding: 16px 18px;
+  border: 1.5px solid var(--border);
+  transition: border-color 0.16s ease, transform 0.16s ease;
+}
+
+.vocab-study-card.is-known {
+  border-color: var(--success);
+}
+
+.vocab-study-card.is-retry {
+  border-color: var(--warning);
+}
+
+.vocab-word-head {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+
+.vocab-reveal-box {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  padding: 2px 4px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.vocab-reveal-box.masked {
+  background: var(--bg);
+  border: 1px dashed var(--border-strong);
+  padding: 6px 10px;
+  color: var(--ink-muted);
+}
+
+.vocab-en-big {
+  font-family: var(--font-serif);
+  font-size: 1.42rem;
+  font-weight: 700;
+  color: var(--ink);
+  word-break: break-word;
+}
+
+.vocab-tr-big {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.vocab-meta-line {
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+  margin-top: 3px;
+}
+
+.vocab-meta-line code {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  padding: 1px 6px;
+  border-radius: 6px;
+}
+
+.vocab-example-box {
+  margin-top: 8px;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  font-family: var(--font-serif);
+  font-size: 0.98rem;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.vocab-mark {
+  background: var(--accent-gold-soft);
+  color: var(--ink);
+  padding: 0 4px;
+  border-radius: 4px;
+  font-weight: 700;
+}
+
+.letter-tile {
+  min-width: 40px;
+  min-height: 42px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+
+.letter-tile:hover {
+  border-color: var(--primary);
+  transform: translateY(-1px);
+}
+
+.letter-tile.placed {
+  background: var(--primary);
+  color: #FFFFFF;
+  border-color: var(--primary);
+}
+
+/* Mobile Responsive Polishing for 6-Grade Pills, Lesson Plan & Vocab Studio */
+@media (max-width: 900px) {
+  .teacher-unit-list {
+    max-height: none;
+    overflow-y: visible;
+    padding-right: 0;
+  }
+
+  .vocab-study-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .grade-band-pills {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    max-width: 100%;
+    padding-bottom: 2px;
+  }
+
+  .grade-band-pills::-webkit-scrollbar {
+    display: none;
+  }
+
+  .grade-pill {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .vocab-subtabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+
+  .vocab-subtabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .vocab-subtabs .pill-btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .timeline-step {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .timeline-time {
+    justify-self: start;
+  }
+
+  .letter-tile {
+    min-width: 36px;
+    min-height: 38px;
+    padding: 5px 8px;
+    font-size: 0.95rem;
+  }
+}

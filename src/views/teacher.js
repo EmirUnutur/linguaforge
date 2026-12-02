@@ -12,7 +12,7 @@
  *       7) 📝 Ders Raporu & Ödev (WhatsApp/veli raporu + 🖨️ PDF + öğrenci bazlı ders geçmişi)
  * Not: Seslendirme (TTS) içermez.
  */
-import { TEACHER_BANDS, getTeacherBand } from '../data/teacherCurriculum.js';
+import { TEACHER_BANDS, getTeacherBand, normalizeTeacherBandId } from '../data/teacherCurriculum.js';
 import {
   loadTeacherStore,
   saveTeacherStore,
@@ -25,12 +25,15 @@ import { openPrintableWorksheet } from '../engine/worksheetPrint.js';
 import { evaluateTranslation } from '../engine/evaluator.js';
 import { playSfx } from '../engine/audio.js';
 import { esc, shuffle } from '../engine/ui.js';
+import { renderPlanTab, bindPlanTabEvents } from './teacherPlan.js';
+import { renderVocabStudioTab, bindVocabStudioEvents, rebuildVocabStudio } from './teacherVocab.js';
 
 const store = loadTeacherStore();
 
 const ui = {
-  tab: 'plan', // 'plan' | 'cards' | 'builder' | 'quiz' | 'speaking' | 'board' | 'report'
+  tab: 'plan', // 'plan' | 'vocab' | 'cards' | 'builder' | 'quiz' | 'speaking' | 'board' | 'report'
   activePlanUnitId: null,
+  revealedCcqs: new Set(),
   showAddStudentForm: false,
   // Live timer (seconds)
   timerPresetMin: 40,
@@ -154,17 +157,21 @@ function rebuildDecks(band, student) {
   if (!band.units.some((u) => u.id === ui.activePlanUnitId)) {
     ui.activePlanUnitId = student.unitId !== 'ALL' ? student.unitId : band.units[0]?.id || null;
   }
+
+  rebuildVocabStudio(band, student, getAllCardsForBand, filterByUnit);
 }
 
-export function setTeacherBand(bandId) {
-  if (TEACHER_BANDS.some((b) => b.id === bandId)) {
+export function setTeacherBand(bandId, unitId = null) {
+  const cleanId = normalizeTeacherBandId(bandId);
+  if (TEACHER_BANDS.some((b) => b.id === cleanId)) {
     const student = getActiveStudent(store);
-    student.bandId = bandId;
-    student.unitId = 'ALL';
+    const band = getTeacherBand(cleanId);
+    student.bandId = cleanId;
+    student.unitId = unitId && band.units.some((u) => u.id === unitId) ? unitId : 'ALL';
     saveTeacherStore(store);
-    ui.activePlanUnitId = null;
+    ui.activePlanUnitId = student.unitId !== 'ALL' ? student.unitId : band.units[0]?.id || null;
     ui.spinnerText = '';
-    rebuildDecks(getTeacherBand(bandId), student);
+    rebuildDecks(band, student);
   }
 }
 
@@ -270,11 +277,12 @@ export function renderTeacherView(container, ctx, { rebuild = true } = {}) {
       }
     </section>
 
-    <!-- 7 Classroom Tool Tabs -->
+    <!-- 8 Classroom Tool Tabs -->
     <div class="mode-toolbar">
       <div class="mode-tabs" role="tablist">
         <button class="mode-tab ${ui.tab === 'plan' ? 'active' : ''}" data-ttab="plan">📋 Ders Planı</button>
-        <button class="mode-tab ${ui.tab === 'cards' ? 'active' : ''}" data-ttab="cards">🃏 Kart & Eşleştir ${retryCount ? `(${retryCount})` : ''}</button>
+        <button class="mode-tab ${ui.tab === 'vocab' ? 'active' : ''}" data-ttab="vocab">📚 Kelime Öğrenme ${retryCount ? `(${retryCount})` : ''}</button>
+        <button class="mode-tab ${ui.tab === 'cards' ? 'active' : ''}" data-ttab="cards">🃏 Kart & Eşleştir</button>
         <button class="mode-tab ${ui.tab === 'builder' ? 'active' : ''}" data-ttab="builder">🧩 Cümle Tahtası</button>
         <button class="mode-tab ${ui.tab === 'quiz' ? 'active' : ''}" data-ttab="quiz">🎲 Kutu Oyunu</button>
         <button class="mode-tab ${ui.tab === 'speaking' ? 'active' : ''}" data-ttab="speaking">💬 Konuşma & Çark</button>
@@ -293,7 +301,25 @@ export function renderTeacherView(container, ctx, { rebuild = true } = {}) {
 }
 
 function renderActiveTab(band, student) {
-  if (ui.tab === 'plan') return renderPlanTab(band, student);
+  if (ui.tab === 'plan') {
+    return renderPlanTab({
+      band,
+      student,
+      store,
+      activePlanUnitId: ui.activePlanUnitId,
+      revealedCcqs: ui.revealedCcqs,
+      getAllCardsForBand,
+    });
+  }
+  if (ui.tab === 'vocab') {
+    return renderVocabStudioTab({
+      band,
+      student,
+      store,
+      getAllCardsForBand,
+      filterByUnit,
+    });
+  }
   if (ui.tab === 'cards') return renderCardsTab(band, student);
   if (ui.tab === 'builder') return renderBuilderTab(band, student);
   if (ui.tab === 'quiz') return renderQuizTab(band, student);
@@ -302,139 +328,7 @@ function renderActiveTab(band, student) {
   return renderReportTab(band, student);
 }
 
-/* ==================== TAB 1: LESSON PLAN & GRAMMAR BOARD ==================== */
-function renderPlanTab(band, student) {
-  const activeUnit = band.units.find((u) => u.id === ui.activePlanUnitId) || band.units[0];
-  const unitCards = getAllCardsForBand(band, student).filter((c) => c.unitId === activeUnit.id);
-
-  return `
-    <div class="reader-layout">
-      <div class="article-list">
-        ${band.units
-          .map(
-            (u) => `
-          <button type="button" class="article-nav-card ${u.id === activeUnit.id ? 'active' : ''}" data-plan-unit="${esc(u.id)}">
-            <div class="flex-between" style="margin-bottom:6px;">
-              <span class="tag-chip accent">Ünite ${u.number}</span>
-              <span style="font-size:1.25rem;">${u.emoji}</span>
-            </div>
-            <div style="font-weight:800;font-size:0.94rem;line-height:1.3;">${esc(u.title)}</div>
-            <div class="small muted" style="margin-top:3px;">${esc(u.trTitle)}</div>
-          </button>
-        `
-          )
-          .join('')}
-      </div>
-
-      <div style="display:flex;flex-direction:column;gap:16px;">
-        <section class="panel">
-          <div class="panel-header">
-            <div>
-              <div class="flex-row" style="margin-bottom:6px;">
-                <span class="level-badge ${band.colorClass}">${esc(band.shortLabel)} · ${esc(band.cefr)}</span>
-                <span class="tag-chip">Ünite ${activeUnit.number}</span>
-              </div>
-              <h2 style="font-family:var(--font-serif);font-size:1.55rem;margin:0;">${activeUnit.emoji} ${esc(activeUnit.title)} — ${esc(activeUnit.trTitle)}</h2>
-            </div>
-            <div class="flex-row">
-              <button type="button" class="btn btn-primary btn-sm" data-launch-unit="${esc(activeUnit.id)}" data-target-tab="cards">🃏 Kartlar</button>
-              <button type="button" class="btn btn-soft btn-sm" data-launch-unit="${esc(activeUnit.id)}" data-target-tab="quiz">🎲 Kutu</button>
-              <button type="button" class="btn btn-secondary btn-sm" id="printUnitWorksheetBtn">🖨️ Çalışma Kağıdı</button>
-            </div>
-          </div>
-
-          ${
-            !store.studentMode
-              ? `
-            <div class="hint-box" style="margin-top:0;margin-bottom:16px;">
-              <strong>👩‍🏫 Isınma Aktivitesi (İlk 5 dk):</strong> ${esc(activeUnit.warmup)}
-            </div>
-          `
-              : ''
-          }
-
-          <div class="grammar-board">
-            <div class="grammar-board-title">🖍️ ${esc(activeUnit.grammarBoard.title)}</div>
-            <div class="grammar-formula-list">
-              ${activeUnit.grammarBoard.formulas
-                .map(
-                  (f) => `
-                <div class="grammar-formula-row">
-                  <div class="formula-pill">${esc(f.pattern)}</div>
-                  <div class="formula-ex">${esc(f.example)}</div>
-                </div>
-              `
-                )
-                .join('')}
-            </div>
-            ${
-              !store.studentMode
-                ? `<div class="small" style="margin-top:10px;opacity:0.92;"><strong>💡 Öğretmen İpucu:</strong> ${esc(activeUnit.grammarBoard.tip)}</div>`
-                : ''
-            }
-          </div>
-
-          <div class="grid-2 mt-18">
-            <div style="background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-md);padding:14px 16px;">
-              <div style="font-weight:800;font-size:0.86rem;margin-bottom:8px;">🎯 Ünite Kazanımları</div>
-              <ul style="margin:0;padding-left:18px;font-size:0.85rem;color:var(--ink-secondary);line-height:1.6;">
-                ${activeUnit.objectives.map((o) => `<li>${esc(o)}</li>`).join('')}
-              </ul>
-            </div>
-
-            ${
-              !store.studentMode
-                ? `
-              <div style="background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-md);padding:14px 16px;">
-                <div style="font-weight:800;font-size:0.86rem;margin-bottom:8px;">⏱ 45 Dakikalık Birebir Ders Akışı</div>
-                <ol style="margin:0;padding-left:18px;font-size:0.83rem;color:var(--ink-secondary);line-height:1.6;">
-                  ${activeUnit.lessonFlow.map((step) => `<li>${esc(step)}</li>`).join('')}
-                </ol>
-              </div>
-            `
-                : `
-              <div style="background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-md);padding:14px 16px;display:flex;align-items:center;justify-content:center;text-align:center;">
-                <div>
-                  <div style="font-size:1.8rem;">🎯</div>
-                  <div style="font-weight:700;margin-top:4px;">Öğrenci Ekranı Modu Açık</div>
-                  <div class="small muted">Tahta özeti ve kelimeler derse hazır!</div>
-                </div>
-              </div>
-            `
-            }
-          </div>
-        </section>
-
-        <section class="panel">
-          <div class="panel-header">
-            <h3 class="panel-title">📚 Ünite Hedef Kelimeleri (${unitCards.length} Kelime)</h3>
-            <button type="button" class="btn btn-secondary btn-sm" data-launch-unit="${esc(activeUnit.id)}" data-target-tab="builder">🧩 Cümle Tahtası →</button>
-          </div>
-          <div class="vocab-list-grid">
-            ${unitCards
-              .map(
-                (c) => `
-              <div class="vocab-row-card" style="padding:12px 14px;">
-                <div class="flex-between">
-                  <div class="flex-row">
-                    <span style="font-size:1.3rem;">${c.emoji}</span>
-                    <strong style="font-family:var(--font-serif);font-size:1.12rem;">${esc(c.en)}</strong>
-                  </div>
-                  <span style="font-weight:700;color:var(--primary);font-size:0.88rem;">${esc(c.tr)}</span>
-                </div>
-                <div class="small muted">${esc(c.example)}</div>
-              </div>
-            `
-              )
-              .join('')}
-          </div>
-        </section>
-      </div>
-    </div>
-  `;
-}
-
-/* ==================== TAB 2: LIVE CARDS + WORDWALL MATCH + CUSTOM CARDS ==================== */
+/* ==================== TAB 3: LIVE CARDS + WORDWALL MATCH + CUSTOM CARDS ==================== */
 function renderCardsTab(band, student) {
   const unitCardsAll = filterByUnit(getAllCardsForBand(band, student), student);
   const retryCount = unitCardsAll.filter((c) => student.retryCardIds.includes(c.id)).length;
@@ -1264,10 +1158,14 @@ function renderReportTab(band, student) {
 /* ==================== EVENT BINDINGS ==================== */
 function triggerWorksheetPrint(band, student, notify) {
   const unit = band.units.find((u) => u.id === (student.unitId !== 'ALL' ? student.unitId : ui.activePlanUnitId)) || band.units[0];
-  const cards = filterByUnit(getAllCardsForBand(band, student), student);
-  const exercises = filterByUnit(band.exercises, student);
-  const builders = filterByUnit(band.builders, student);
-  const retryCards = getAllCardsForBand(band, student).filter((c) => student.retryCardIds.includes(c.id));
+  const allCards = getAllCardsForBand(band, student);
+  const unitCards = unit ? allCards.filter((c) => c.unitId === unit.id || c.unitId === 'custom') : [];
+  const cards = unitCards.length ? unitCards : filterByUnit(allCards, student);
+  const unitEx = unit ? band.exercises.filter((e) => e.unitId === unit.id) : [];
+  const exercises = unitEx.length ? unitEx : filterByUnit(band.exercises, student);
+  const unitB = unit ? band.builders.filter((b) => b.unitId === unit.id) : [];
+  const builders = unitB.length ? unitB : filterByUnit(band.builders, student);
+  const retryCards = allCards.filter((c) => student.retryCardIds.includes(c.id));
   const ok = openPrintableWorksheet({ student, band, unit, cards, exercises, builders, retryCards });
   if (!ok) notify('⚠️ Tarayıcı açılır pencereyi engelledi; lütfen izin ver.');
 }
@@ -1396,26 +1294,50 @@ function bindActiveTabEvents(container, ctx, band, student) {
   const { state, notify } = ctx;
 
   // --- TAB 1: PLAN ---
-  container.querySelectorAll('[data-plan-unit]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      ui.activePlanUnitId = btn.dataset.planUnit;
-      playSfx('click', state.settings.sound);
-      renderTeacherView(container, ctx, { rebuild: false });
+  if (ui.tab === 'plan') {
+    bindPlanTabEvents({
+      container,
+      band,
+      student,
+      store,
+      saveTeacherStore,
+      revealedCcqs: ui.revealedCcqs,
+      onSelectUnit: (unitId) => {
+        ui.activePlanUnitId = unitId;
+        playSfx('click', state.settings.sound);
+        renderTeacherView(container, ctx, { rebuild: false });
+      },
+      onLaunchUnit: (unitId, targetTab) => {
+        student.unitId = unitId;
+        ui.activePlanUnitId = unitId;
+        saveTeacherStore(store);
+        ui.tab = targetTab || 'vocab';
+        ui.cardRetryOnly = false;
+        playSfx('click', state.settings.sound);
+        renderTeacherView(container, ctx, { rebuild: true });
+      },
+      onPrintWorksheet: () => triggerWorksheetPrint(band, student, notify),
+      notify,
+      rerender: (rebuildFlag = false) => renderTeacherView(container, ctx, { rebuild: rebuildFlag }),
     });
-  });
+  }
 
-  container.querySelectorAll('[data-launch-unit]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      student.unitId = btn.dataset.launchUnit;
-      saveTeacherStore(store);
-      ui.tab = btn.dataset.targetTab || 'cards';
-      ui.cardRetryOnly = false;
-      playSfx('click', state.settings.sound);
-      renderTeacherView(container, ctx, { rebuild: true });
+  // --- TAB 2: VOCABULARY LEARNING STUDIO ---
+  if (ui.tab === 'vocab') {
+    bindVocabStudioEvents({
+      container,
+      band,
+      student,
+      store,
+      soundEnabled: state.settings.sound,
+      saveTeacherStore,
+      getAllCardsForBand,
+      filterByUnit,
+      rebuildAll: () => rebuildDecks(band, student),
+      notify,
+      rerender: (rebuildFlag = false) => renderTeacherView(container, ctx, { rebuild: rebuildFlag }),
     });
-  });
-
-  container.querySelector('#printUnitWorksheetBtn')?.addEventListener('click', () => triggerWorksheetPrint(band, student, notify));
+  }
 
   // --- TAB 2: CARDS, MATCH & CUSTOM CARDS ---
   container.querySelectorAll('[data-csub]').forEach((btn) => {
