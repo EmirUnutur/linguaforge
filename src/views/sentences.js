@@ -8,10 +8,11 @@
 import { sortDeckBySRS, previewIntervals, isCardDue } from '../engine/srs.js';
 import { evaluateTranslation } from '../engine/evaluator.js';
 import { playSfx } from '../engine/audio.js';
+import { PARAPHRASE_DATA } from '../data/paraphrase.js';
 import { esc, shuffle, levelBadge, renderDiffTokensHtml, maskSentenceHint } from '../engine/ui.js';
 
 const uiState = {
-  mode: 'translate', // 'translate' | 'builder' | 'flashcard'
+  mode: 'translate', // 'translate' | 'paraphrase' | 'builder' | 'flashcard'
   topicFilter: 'ALL',
   dueOnly: false,
   reverseDir: false, // false = TR -> EN (default), true = EN -> TR (flashcard only)
@@ -26,6 +27,11 @@ const uiState = {
   tilePool: [],
   tilePlaced: [],
   tileChecked: null,
+  // Paraphrase state
+  paraDeck: [],
+  paraIdx: 0,
+  paraInput: '',
+  paraEval: null,
 };
 
 function tokenizeForBuilder(sentence) {
@@ -65,6 +71,11 @@ export function renderSentencesView(container, ctx, { rebuildDeck = true } = {})
     uiState.deck = sortDeckBySRS(filtered, state.srs);
     uiState.idx = 0;
     resetCardTransient(uiState.deck[0]);
+
+    uiState.paraDeck = PARAPHRASE_DATA.filter((p) => levelFilter === 'ALL' || p.level === levelFilter);
+    uiState.paraIdx = 0;
+    uiState.paraInput = '';
+    uiState.paraEval = null;
   }
 
   const total = uiState.deck.length;
@@ -75,10 +86,15 @@ export function renderSentencesView(container, ctx, { rebuildDeck = true } = {})
     <div class="mode-toolbar">
       <div class="mode-tabs" role="tablist">
         <button class="mode-tab ${uiState.mode === 'translate' ? 'active' : ''}" data-mode="translate">✍️ Yazarak Çevir</button>
+        <button class="mode-tab ${uiState.mode === 'paraphrase' ? 'active' : ''}" data-mode="paraphrase">✨ C1 Dönüştür</button>
         <button class="mode-tab ${uiState.mode === 'builder' ? 'active' : ''}" data-mode="builder">🧩 Cümle Kur</button>
-        <button class="mode-tab ${uiState.mode === 'flashcard' ? 'active' : ''}" data-mode="flashcard">🃏 3D Flashcard (SRS)</button>
+        <button class="mode-tab ${uiState.mode === 'flashcard' ? 'active' : ''}" data-mode="flashcard">🃏 3D Flashcard</button>
       </div>
 
+      ${
+        uiState.mode === 'paraphrase'
+          ? `<span class="small muted">Cambridge CAE · Verilen kalıpla cümleyi üst seviyeye yükselt</span>`
+          : `
       <div class="filter-group">
         <select class="select-input" id="sentTopicFilter" aria-label="Konu filtresi">
           ${topics
@@ -93,9 +109,35 @@ export function renderSentencesView(container, ctx, { rebuildDeck = true } = {})
             ? `<button class="pill-btn" id="toggleDirBtn">${uiState.reverseDir ? '🇬🇧 EN → 🇹🇷 TR' : '🇹🇷 TR → 🇬🇧 EN'}</button>`
             : ''
         }
-      </div>
+      </div>`
+      }
     </div>
   `;
+
+  if (uiState.mode === 'paraphrase') {
+    const pCard = uiState.paraDeck[uiState.paraIdx] || null;
+    if (!pCard) {
+      container.innerHTML = `${toolbarHtml}<div class="panel study-stage">Bu seviyede dönüştürme sorusu yok.</div>`;
+      bindToolbarEvents(container, ctx);
+      return;
+    }
+    const pPct = Math.round(((uiState.paraIdx + 1) / uiState.paraDeck.length) * 100);
+    container.innerHTML = `
+      ${toolbarHtml}
+      <div class="study-stage">
+        <div class="session-bar">
+          <span class="small muted" style="font-weight:700;">Dönüştürme ${uiState.paraIdx + 1} / ${uiState.paraDeck.length}</span>
+          <div class="session-progress-track"><div class="session-progress-fill" style="width:${pPct}%"></div></div>
+          ${uiState.combo >= 2 ? `<span class="combo-pill">🔥 ${uiState.combo}x</span>` : ''}
+          <button class="btn btn-secondary btn-sm" id="paraSkipBtn">Atla →</button>
+        </div>
+        ${renderParaphraseMode(pCard)}
+      </div>
+    `;
+    bindToolbarEvents(container, ctx);
+    bindParaphraseEvents(container, ctx, pCard);
+    return;
+  }
 
   if (!card) {
     container.innerHTML = `
@@ -507,6 +549,15 @@ function bindStageEvents(container, ctx, card) {
     } else {
       uiState.combo = 0;
       playSfx('miss', state.settings.sound);
+      ctx.logMistake({
+        itemId: card.id,
+        kind: '✍️ Cümle Çeviri',
+        level: card.level,
+        prompt: card.tr,
+        userAttempt: uiState.userInput,
+        correct: card.en,
+        rule: `${card.grammarTag}: ${card.grammarNote}`,
+      });
     }
 
     renderSentencesView(container, ctx, { rebuildDeck: false });
@@ -645,4 +696,132 @@ export function handleSentenceShortcut(e, container, ctx) {
     return true;
   }
   return false;
+}
+
+function renderParaphraseMode(pCard) {
+  const ev = uiState.paraEval;
+  return `
+    <div class="translation-card">
+      <div class="card-meta-row">
+        <div class="card-meta-left">
+          ${levelBadge(pCard.level)}
+          <span class="tag-chip accent">✨ Üslup Yükseltme · Key Word Transformation</span>
+        </div>
+        <span class="combo-pill">Anahtar: ${esc(pCard.cue)}</span>
+      </div>
+
+      <div class="prompt-sentence-box">
+        <div class="card-direction-label">MEVCUT CÜMLEYİ “${esc(pCard.cue)}” KULLANARAK DAHA DOĞAL / ÜST SEVİYE YENİDEN YAZ</div>
+        <p class="prompt-sentence" style="margin-bottom:8px;">“${esc(pCard.baseEn)}”</p>
+        <div class="small muted">🇹🇷 ${esc(pCard.baseTr)}</div>
+      </div>
+
+      <form id="paraForm">
+        <textarea
+          class="textarea-input"
+          id="paraInput"
+          placeholder="“${esc(pCard.cue)}” ifadesini kullanarak cümleyi yeniden yaz..."
+          ${ev ? 'disabled' : ''}
+        >${esc(uiState.paraInput)}</textarea>
+
+        <div class="flex-between mt-12">
+          ${
+            !ev
+              ? `<button type="button" class="btn btn-secondary btn-sm" id="paraRevealBtn">👁 Örnek Dönüşümü Gör</button>
+                 <button type="submit" class="btn btn-primary">Dönüşümü Kontrol Et</button>`
+              : `<button type="button" class="btn btn-secondary btn-sm" id="paraRetryBtn">↻ Tekrar Yaz</button>
+                 <button type="button" class="btn btn-primary" id="paraNextBtn">Sonraki Dönüştürme →</button>`
+          }
+        </div>
+      </form>
+
+      ${
+        ev
+          ? `
+        <div class="diff-result-panel ${ev.tier}">
+          <div class="diff-header">
+            <strong>${ev.score >= 88 ? '✅ Şahane C1/B2 dönüşümü!' : '💡 Doğal dönüşümü incele:'}</strong>
+            <span class="diff-score-badge">%${ev.score}</span>
+          </div>
+          <div class="diff-tokens">${renderDiffTokensHtml(ev.diff)}</div>
+          <div style="font-family:var(--font-serif);font-size:1.2rem;font-weight:700;margin:8px 0;">${esc(pCard.targetEn)}</div>
+          <div class="grammar-insight"><strong>✨ Neden Daha Güçlü?</strong> ${esc(pCard.explanation)}</div>
+        </div>
+      `
+          : ''
+      }
+    </div>
+  `;
+}
+
+function bindParaphraseEvents(container, ctx, pCard) {
+  const { state, grantXp, logMistake } = ctx;
+  const input = container.querySelector('#paraInput');
+  const form = container.querySelector('#paraForm');
+
+  if (input && !uiState.paraEval) {
+    setTimeout(() => input.focus(), 10);
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        form.requestSubmit();
+      }
+    });
+  }
+
+  form?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (uiState.paraEval) return;
+    uiState.paraInput = input.value;
+    const ev = evaluateTranslation(uiState.paraInput, pCard.targetEn, pCard.alternatives);
+    uiState.paraEval = ev;
+    if (ev.score >= 85) {
+      uiState.combo += 1;
+      playSfx(uiState.combo >= 3 ? 'combo' : 'success', state.settings.sound);
+      grantXp(26, { statKey: 'paraphrasesSolved', questKey: 'sentences', combo: uiState.combo });
+    } else if (ev.score >= 65) {
+      playSfx('success', state.settings.sound);
+      grantXp(12, { statKey: 'paraphrasesSolved' });
+    } else {
+      uiState.combo = 0;
+      playSfx('miss', state.settings.sound);
+      logMistake({
+        itemId: pCard.id,
+        kind: '✨ C1 Dönüştür',
+        level: pCard.level,
+        prompt: `${pCard.baseEn} [${pCard.cue}]`,
+        userAttempt: uiState.paraInput,
+        correct: pCard.targetEn,
+        rule: pCard.explanation,
+      });
+    }
+    renderSentencesView(container, ctx, { rebuildDeck: false });
+  });
+
+  container.querySelector('#paraRevealBtn')?.addEventListener('click', () => {
+    uiState.paraInput = input ? input.value : '';
+    uiState.combo = 0;
+    uiState.paraEval = {
+      score: 0,
+      tier: 'miss',
+      diff: evaluateTranslation('', pCard.targetEn).diff,
+    };
+    playSfx('flip', state.settings.sound);
+    renderSentencesView(container, ctx, { rebuildDeck: false });
+  });
+
+  container.querySelector('#paraRetryBtn')?.addEventListener('click', () => {
+    uiState.paraEval = null;
+    uiState.paraInput = '';
+    renderSentencesView(container, ctx, { rebuildDeck: false });
+  });
+
+  const nextPara = () => {
+    uiState.paraIdx = (uiState.paraIdx + 1) % uiState.paraDeck.length;
+    uiState.paraInput = '';
+    uiState.paraEval = null;
+    renderSentencesView(container, ctx, { rebuildDeck: false });
+  };
+  container.querySelector('#paraNextBtn')?.addEventListener('click', nextPara);
+  container.querySelector('#paraSkipBtn')?.addEventListener('click', nextPara);
 }

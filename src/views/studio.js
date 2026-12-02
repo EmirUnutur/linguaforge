@@ -1,7 +1,8 @@
 /**
  * Custom Deck Studio, Achievements / Badges, Daily Goal Settings & Backup Export/Import
  */
-import { BADGES, createDefaultState, saveState } from '../engine/storage.js';
+import { BADGES, createDefaultState, saveState, resolveErrorEntry, updateErrorReflection } from '../engine/storage.js';
+import { exportTeacherBackup, importTeacherBackup } from '../engine/teacherStorage.js';
 import { playSfx } from '../engine/audio.js';
 import { esc, levelBadge } from '../engine/ui.js';
 
@@ -11,8 +12,58 @@ const sState = {
 
 export function renderStudioView(container, ctx) {
   const { state } = ctx;
+  const errors = state.errorNotebook || [];
 
   container.innerHTML = `
+    <!-- Automatic Error Notebook (Written Languaging) -->
+    <section class="panel mb-16">
+      <div class="panel-header">
+        <div>
+          <h3 class="panel-title">📓 Hata Defterim (${errors.length} Kayıt · Written Languaging)</h3>
+          <span class="small muted">Çeviri, Kelime, Cloze veya Karma Sprint’te kaçırdığın noktalar buraya otomatik düşer. Nedenini kendi cümlenle not al, kalıcı olarak çöz!</span>
+        </div>
+        ${errors.length ? `<span class="tag-chip accent">Aktif Hata Analizi</span>` : `<span class="tag-chip">✓ Tertemiz</span>`}
+      </div>
+
+      ${
+        errors.length === 0
+          ? `<div class="small muted">Henüz açık hata kaydın yok. Çeviri veya Cloze yaparken takıldığın noktalar burada otomatik birikir.</div>`
+          : `
+        <div class="vocab-list-grid">
+          ${errors
+            .slice(0, 16)
+            .map(
+              (err) => `
+            <div class="vocab-row-card error-log-card">
+              <div class="flex-between">
+                <div class="flex-row">
+                  ${levelBadge(err.level)}
+                  <span class="tag-chip accent">${esc(err.kind)}</span>
+                  <span class="small muted">${esc(err.createdAt)}</span>
+                </div>
+                <button type="button" class="btn btn-soft btn-sm" data-resolve-err="${esc(err.id)}">✓ Çözdüm</button>
+              </div>
+              <div style="font-weight:700;font-size:0.9rem;">${esc(err.prompt)}</div>
+              <div class="small" style="color:var(--danger);">❌ Senin cevabın: <span>${esc(err.userAttempt)}</span></div>
+              <div class="small" style="color:var(--success);font-weight:700;">✅ Doğrusu: <span>${esc(err.correct)}</span></div>
+              ${err.rule ? `<div class="small muted">${esc(err.rule)}</div>` : ''}
+              <input
+                type="text"
+                class="text-input"
+                style="padding:7px 10px;font-size:0.82rem;min-height:38px;"
+                data-err-reflect="${esc(err.id)}"
+                placeholder="Kendi notun: Neden bu hatayı yaptım?"
+                value="${esc(err.reflection || '')}"
+              />
+            </div>
+          `
+            )
+            .join('')}
+        </div>
+      `
+      }
+    </section>
+
     <div class="grid-2 mb-16">
       <!-- Custom Card Creator -->
       <section class="panel">
@@ -261,15 +312,37 @@ function bindStudioEvents(container, ctx) {
     });
   });
 
+  container.querySelectorAll('[data-resolve-err]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      resolveErrorEntry(state, btn.dataset.resolveErr);
+      playSfx('success', state.settings.sound);
+      notify('✓ Hata çözüldü ve defterden temizlendi!', 'xp');
+      refreshChrome();
+      renderStudioView(container, ctx);
+    });
+  });
+
+  container.querySelectorAll('[data-err-reflect]').forEach((inp) => {
+    inp.addEventListener('change', (e) => {
+      updateErrorReflection(state, inp.dataset.errReflect, e.target.value);
+    });
+  });
+
   container.querySelector('#exportJsonBtn')?.addEventListener('click', () => {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const bundle = {
+      version: 2,
+      exportedAt: new Date().toISOString(),
+      personal: state,
+      teacher: exportTeacherBackup(),
+    };
+    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `linguaforge-yedek-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `linguaforge-tam-yedek-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    notify('⬇ Yedek dosyası indirildi.');
+    notify('⬇ Kişisel + Öğretmen Alanı tam yedeği indirildi.');
   });
 
   container.querySelector('#importJsonInput')?.addEventListener('change', (e) => {
@@ -279,11 +352,15 @@ function bindStudioEvents(container, ctx) {
     reader.onload = () => {
       try {
         const imported = JSON.parse(String(reader.result));
-        if (typeof imported.xp !== 'number') throw new Error('Invalid');
-        Object.assign(state, imported);
+        const personalData = imported.personal && typeof imported.personal.xp === 'number' ? imported.personal : imported;
+        if (typeof personalData.xp !== 'number') throw new Error('Invalid');
+        Object.assign(state, personalData);
         saveState(state);
+        if (imported.teacher) {
+          importTeacherBackup(imported.teacher);
+        }
         refreshChrome();
-        notify('✓ Yedek başarıyla geri yüklendi!', 'badge');
+        notify('✓ Kişisel & Öğretmen yedeği başarıyla geri yüklendi!', 'badge');
         renderStudioView(container, ctx);
       } catch {
         notify('❌ Geçersiz yedek dosyası.');

@@ -6,7 +6,7 @@
   "cleanUrls": true,
   "rewrites": [
     {
-      "source": "/((?!styles/|src/).*)",
+      "source": "/((?!styles/|src/|manifest\\.json|favicon\\.svg).*)",
       "destination": "/index.html"
     }
   ]

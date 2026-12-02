@@ -54,12 +54,15 @@ export function createDefaultState() {
     dailyQuests: createDefaultQuests(today),
     srs: {}, // cardId -> SM-2 state
     badgesUnlocked: [],
+    errorNotebook: [], // { id, itemId, kind, prompt, userAttempt, correct, rule, reflection, createdAt }
     stats: {
       sentencesTranslated: 0,
       vocabReviewed: 0,
       clozeSolved: 0,
       expressionsPracticed: 0,
       readingsCompleted: 0,
+      paraphrasesSolved: 0,
+      sprintsCompleted: 0,
       bestCombo: 0,
       bestMatchTimeMs: null,
     },
@@ -89,6 +92,7 @@ export function loadState() {
       customSentences: Array.isArray(parsed.customSentences) ? parsed.customSentences : [],
       customVocab: Array.isArray(parsed.customVocab) ? parsed.customVocab : [],
       badgesUnlocked: Array.isArray(parsed.badgesUnlocked) ? parsed.badgesUnlocked : [],
+      errorNotebook: Array.isArray(parsed.errorNotebook) ? parsed.errorNotebook : [],
     };
     const today = todayKey();
     if (!merged.dailyQuests || merged.dailyQuests.date !== today) {
@@ -207,4 +211,41 @@ export function recordSrsReview(state, cardId, quality) {
   state.srs[cardId] = reviewCard(state.srs[cardId], quality);
   saveState(state);
   return state.srs[cardId];
+}
+
+export function logErrorEntry(state, { itemId, kind, level, prompt, userAttempt, correct, rule }) {
+  if (!state.errorNotebook) state.errorNotebook = [];
+  const existingIdx = state.errorNotebook.findIndex((e) => e.itemId === itemId && e.kind === kind);
+  const entry = {
+    id: existingIdx >= 0 ? state.errorNotebook[existingIdx].id : `errlog-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    itemId,
+    kind,
+    level: level || 'B2',
+    prompt,
+    userAttempt: userAttempt || '(Boş / Cevabı gördü)',
+    correct,
+    rule: rule || '',
+    reflection: existingIdx >= 0 ? state.errorNotebook[existingIdx].reflection : '',
+    createdAt: new Date().toLocaleDateString('tr-TR'),
+  };
+  if (existingIdx >= 0) {
+    state.errorNotebook.splice(existingIdx, 1);
+  }
+  state.errorNotebook.unshift(entry);
+  if (state.errorNotebook.length > 60) state.errorNotebook.length = 60;
+  saveState(state);
+  return entry;
+}
+
+export function resolveErrorEntry(state, entryId) {
+  state.errorNotebook = (state.errorNotebook || []).filter((e) => e.id !== entryId);
+  saveState(state);
+}
+
+export function updateErrorReflection(state, entryId, text) {
+  const item = (state.errorNotebook || []).find((e) => e.id === entryId);
+  if (item) {
+    item.reflection = text;
+    saveState(state);
+  }
 }

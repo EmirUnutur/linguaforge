@@ -3,7 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#3730A3" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="LinguaForge" />
   <title>LinguaForge — B1 → C1 İngilizce Ustalık Stüdyosu</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="manifest" href="manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -59,9 +64,14 @@
           <span class="nav-icon">◎</span>
           <span class="nav-label">Etkileşimli Okuma</span>
         </button>
+        <button class="nav-item" data-view="sprint">
+          <span class="nav-icon">⚡</span>
+          <span class="nav-label">Karma Sprint</span>
+        </button>
         <button class="nav-item" data-view="studio">
-          <span class="nav-icon">＋</span>
-          <span class="nav-label">Kartlarım & Rozetler</span>
+          <span class="nav-icon">📓</span>
+          <span class="nav-label">Hata Defteri & Kartlar</span>
+          <span class="nav-badge" id="badge-errors"></span>
         </button>
 
         <div class="nav-divider"></div>
@@ -105,6 +115,7 @@
             <button class="seg-btn" data-level="C1">C1</button>
           </div>
 
+          <button class="icon-btn" id="openSearchBtn" title="Hızlı Arama (Cmd/Ctrl + K)" aria-label="Hızlı Arama">🔍</button>
           <button class="icon-btn" id="soundToggleBtn" title="Arayüz ses efektleri">🔊</button>
           <button class="icon-btn" id="themeToggleBtn" title="Tema değiştir">◐</button>
         </div>

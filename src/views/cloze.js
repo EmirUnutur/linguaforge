@@ -272,6 +272,15 @@ function bindClozeEvents(container, ctx) {
       } else {
         cState.combo = 0;
         playSfx('miss', state.settings.sound);
+        ctx.logMistake({
+          itemId: curCloze.id,
+          kind: '◫ Cloze Bağlam',
+          level: curCloze.level,
+          prompt: `${curCloze.before} ____ ${curCloze.after}`,
+          userAttempt: val,
+          correct: curCloze.answer,
+          rule: curCloze.note,
+        });
       }
       renderClozeView(container, ctx, { rebuild: false });
     });
@@ -295,6 +304,15 @@ function bindClozeEvents(container, ctx) {
     } else {
       cState.combo = 0;
       playSfx('miss', state.settings.sound);
+      ctx.logMistake({
+        itemId: curCloze.id,
+        kind: '◫ Cloze Yazım',
+        level: curCloze.level,
+        prompt: `${curCloze.before} ____ ${curCloze.after}`,
+        userAttempt: cState.clozeTyped,
+        correct: curCloze.answer,
+        rule: curCloze.note,
+      });
     }
     renderClozeView(container, ctx, { rebuild: false });
   });

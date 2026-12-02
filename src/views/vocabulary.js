@@ -533,6 +533,15 @@ function bindVocabInteractions(container, ctx) {
       vState.combo = 0;
       playSfx('miss', state.settings.sound);
       rateSrsCard(card.id, 1);
+      ctx.logMistake({
+        itemId: card.id,
+        kind: '❖ Kelime Hatırlama',
+        level: card.level,
+        prompt: `${card.tr} (${card.pos})`,
+        userAttempt: vState.recallInput,
+        correct: card.word,
+        rule: `${card.enDef} — Örnek: ${card.exampleEn}`,
+      });
     }
     renderVocabularyView(container, ctx, { rebuildDeck: false });
   });

@@ -61,12 +61,17 @@ export function renderDashboard(container, ctx) {
           <button class="btn btn-primary" data-go="sentences">
             ⇄ Cümle Çevirisine Başla ${dueSentences ? `(${dueSentences} tekrar)` : ''}
           </button>
-          <button class="btn btn-secondary" data-go="vocabulary">
+          <button class="btn btn-secondary" data-go="sprint">
+            ⚡ 10 Soruluk Karma Sprint
+          </button>
+          <button class="btn btn-soft" data-go="vocabulary">
             ❖ Kelime Kartları ${dueVocab ? `(${dueVocab} tekrar)` : ''}
           </button>
-          <button class="btn btn-soft" data-go="cloze">
-            ◫ Bağlam & Tuzak Avı
-          </button>
+          ${
+            (state.errorNotebook || []).length
+              ? `<button class="btn btn-danger-soft" data-go="studio">📓 Hata Defteri (${state.errorNotebook.length})</button>`
+              : ''
+          }
         </div>
       </div>
 
