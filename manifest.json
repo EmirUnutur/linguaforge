@@ -1,11 +1,11 @@
 {
   "name": "LinguaForge — İngilizce Ustalık & Öğretmen Stüdyosu",
   "short_name": "LinguaForge",
-  "description": "B1-C1 aktif İngilizce geliştirme ve 3-8. sınıf (A1-B1) birebir öğretmen ders stüdyosu.",
+  "description": "B1-C1 aktif İngilizce geliştirme ve 3-8. sınıf (A1-B1) tablet uyumlu birebir öğretmen ders stüdyosu.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#F6F4EF",
-  "theme_color": "#3730A3",
+  "background_color": "#F5F2EB",
+  "theme_color": "#185E4E",
   "icons": [
     {
       "src": "/favicon.svg",

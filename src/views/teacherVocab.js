@@ -1,7 +1,10 @@
 /**
- * Öğretmen Alanı — Tab 2: Kelime Öğrenme Stüdyosu (Vocabulary Acquisition Studio)
+ * Öğretmen Alanı — Tab 2: Kelime Öğrenme Stüdyosu (Tablet-First Impeccable Presentation)
  * İlkokul & Ortaokul (3–8. Sınıf · A1 → B1) birebir kelime öğretimi için 5 odaklı mod:
- *   1) 📖 Öğret & Tanıt (Görsel Sunum, Heceleme/Kalıp, Türkçeyi/İngilizceyi Gizle, Ustalaşma Takibi)
+ *   1) 📖 Öğret & Tanıt:
+ *        - 🖥️ Sahne Sunumu (Tablet Spotlight — tek kelime, büyük görsel madalyon, hece çipleri,
+ *          dokunarak anlam açma, yatay kaydırma [swipe] ve alt kelime şeridi)
+ *        - ▦ Kart Galerisi (Görsel madalyonlu, vurgulu örnek cümleli editoryal 2 sütunlu galeri)
  *   2) 🔤 Harf & Yazım Atölyesi (Dokunmatik Harf Taşları + Klavye Yazım + Harf İpucu)
  *   3) 🧩 Bağlamda Kelime (Örnek Cümlede Boşluk Doldurma — Cloze)
  *   4) ⚡ Hızlı Kelime Testi (EN→TR / TR→EN 4 Şıklı + Kombo)
@@ -13,10 +16,16 @@ import { playSfx } from '../engine/audio.js';
 
 export const vocabUi = {
   subMode: 'present', // 'present' | 'spell' | 'cloze' | 'quiz' | 'add'
+  presentLayout: 'spotlight', // 'spotlight' | 'gallery'
   filterStatus: 'all', // 'all' | 'new' | 'retry' | 'known'
   hideTr: false,
   hideEn: false,
   peekIds: new Set(),
+
+  // Spotlight Presentation state (Tablet-first)
+  spotlightIdx: 0,
+  spotlightAskMode: false, // When true, Turkish meaning starts hidden on each new slide until tapped!
+  spotlightRevealedTr: true,
 
   // Spelling / Anagram state
   spellDeck: [],
@@ -41,11 +50,31 @@ export const vocabUi = {
   quizCombo: 0,
 };
 
+export function getPosTone(pos = '') {
+  const p = pos.toLowerCase();
+  if (p.includes('kalıp') || p.includes('phrasal') || p.includes('deyim')) return 'tone-phrase';
+  if (p.includes('fiil')) return 'tone-verb';
+  if (p.includes('sıfat') || p.includes('zarf')) return 'tone-adj';
+  return 'tone-noun';
+}
+
+export function renderSyllableChips(syllables = '') {
+  if (!syllables) return '';
+  const parts = syllables
+    .split(/[-·]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (!parts.length) return '';
+  return `<div class="syllable-row" aria-label="Heceleme">${parts
+    .map((p, idx) => `${idx > 0 ? '<span class="syllable-dot">·</span>' : ''}<span class="syllable-chip">${esc(p)}</span>`)
+    .join('')}</div>`;
+}
+
 function escapeRegExp(str) {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function highlightWordInSentence(sentence, target) {
+export function highlightWordInSentence(sentence, target) {
   if (!sentence) return '';
   if (!target) return esc(sentence);
   const re = new RegExp(`(${escapeRegExp(target)})`, 'ig');
@@ -58,7 +87,6 @@ function blankWordInSentence(sentence, target) {
   if (exactRe.test(sentence)) {
     return { text: sentence.replace(exactRe, '________'), matched: true };
   }
-  // Try first significant word stem (e.g. "study" -> "studies", "graduate from" -> "graduated from")
   const words = target.split(/\s+/);
   const stem = words[0].replace(/(e|y)$/i, '');
   if (stem.length >= 3) {
@@ -111,10 +139,21 @@ function setupQuizCard(card, allBandCards) {
   vocabUi.quizOptions = shuffle([card[field], ...distractors]);
 }
 
+export function focusWordInSpotlight(cardId, scopedList) {
+  vocabUi.subMode = 'present';
+  vocabUi.presentLayout = 'spotlight';
+  vocabUi.filterStatus = 'all';
+  const idx = scopedList.findIndex((c) => c.id === cardId);
+  vocabUi.spotlightIdx = idx >= 0 ? idx : 0;
+  vocabUi.spotlightRevealedTr = !vocabUi.spotlightAskMode;
+}
+
 export function rebuildVocabStudio(band, student, getAllCardsForBand, filterByUnit) {
   const allBandCards = getAllCardsForBand(band, student);
   const scoped = filterByUnit(allBandCards, student);
   vocabUi.peekIds = new Set();
+  vocabUi.spotlightIdx = 0;
+  vocabUi.spotlightRevealedTr = !vocabUi.spotlightAskMode;
 
   vocabUi.spellDeck = shuffle(scoped);
   vocabUi.spellIdx = 0;
@@ -149,16 +188,16 @@ export function renderVocabStudioTab({ band, student, store, getAllCardsForBand,
             <span class="level-badge ${band.colorClass}">${esc(band.shortLabel)} · ${esc(band.cefr)}</span>
             <span class="tag-chip accent">📚 ${esc(scopeLabel)}</span>
           </div>
-          <h3 style="margin:0;font-size:1.1rem;font-weight:800;">Kelime Öğrenme Stüdyosu — ${esc(student.name)}</h3>
+          <h3 style="margin:0;font-size:1.12rem;font-weight:800;letter-spacing:-0.015em;">Kelime Öğrenme Stüdyosu — ${esc(student.name)}</h3>
         </div>
         <div class="flex-row" style="gap:8px;">
-          <span class="tag-chip" style="color:var(--success);border-color:var(--success);">✅ ${knownCount} Öğrenildi</span>
-          <span class="tag-chip" style="color:var(--warning);border-color:var(--warning);">🔁 ${retryCount} Tekrar</span>
+          <span class="tag-chip" style="color:var(--success);border-color:color-mix(in oklch, var(--success) 45%, var(--border));">✅ ${knownCount} Öğrenildi</span>
+          <span class="tag-chip" style="color:var(--warning);border-color:color-mix(in oklch, var(--warning) 45%, var(--border));">🔁 ${retryCount} Tekrar</span>
           <span class="tag-chip">🆕 ${newCount} Yeni</span>
         </div>
       </div>
 
-      <div class="session-progress-track" style="height:9px;margin-bottom:12px;">
+      <div class="session-progress-track" style="height:8px;margin-bottom:14px;">
         <div class="session-progress-fill" style="width:${pct}%"></div>
       </div>
 
@@ -179,108 +218,226 @@ export function renderVocabStudioTab({ band, student, store, getAllCardsForBand,
   return `${topHeader}${renderPresentMode(band, student, store, scoped)}`;
 }
 
-/* ==================== SUB-MODE 1: PRESENT & NOTICE ==================== */
-function renderPresentMode(band, student, store, scoped) {
-  let list = scoped;
-  if (vocabUi.filterStatus === 'known') list = scoped.filter((c) => student.knownCardIds.includes(c.id));
-  else if (vocabUi.filterStatus === 'retry') list = scoped.filter((c) => student.retryCardIds.includes(c.id));
-  else if (vocabUi.filterStatus === 'new') list = scoped.filter((c) => !student.knownCardIds.includes(c.id) && !student.retryCardIds.includes(c.id));
+/* ==================== SUB-MODE 1: SPOTLIGHT PRESENTATION + EDITORIAL GALLERY ==================== */
+function getFilteredPresentList(scoped, student) {
+  if (vocabUi.filterStatus === 'known') return scoped.filter((c) => student.knownCardIds.includes(c.id));
+  if (vocabUi.filterStatus === 'retry') return scoped.filter((c) => student.retryCardIds.includes(c.id));
+  if (vocabUi.filterStatus === 'new') return scoped.filter((c) => !student.knownCardIds.includes(c.id) && !student.retryCardIds.includes(c.id));
+  return scoped;
+}
 
-  return `
+function renderPresentMode(band, student, store, scoped) {
+  const list = getFilteredPresentList(scoped, student);
+
+  const controlsBar = `
     <div class="flex-between mb-16" style="gap:10px;">
-      <div class="flex-row" style="gap:6px;">
+      <div class="flex-row" style="gap:8px;">
+        <div class="vocab-view-toggle" role="group" aria-label="Sunum görünümü">
+          <button type="button" class="vocab-view-btn ${vocabUi.presentLayout === 'spotlight' ? 'active' : ''}" data-vlayout="spotlight">🖥️ Sahne Sunumu</button>
+          <button type="button" class="vocab-view-btn ${vocabUi.presentLayout === 'gallery' ? 'active' : ''}" data-vlayout="gallery">▦ Kart Galerisi</button>
+        </div>
+
         <button type="button" class="pill-btn ${vocabUi.filterStatus === 'all' ? 'btn-soft' : ''}" data-vfilter="all">Tümü (${scoped.length})</button>
         <button type="button" class="pill-btn ${vocabUi.filterStatus === 'new' ? 'btn-soft' : ''}" data-vfilter="new">🆕 Yeni</button>
         <button type="button" class="pill-btn ${vocabUi.filterStatus === 'retry' ? 'btn-soft' : ''}" data-vfilter="retry">🔁 Tekrar</button>
         <button type="button" class="pill-btn ${vocabUi.filterStatus === 'known' ? 'btn-soft' : ''}" data-vfilter="known">✅ Öğrenildi</button>
       </div>
-      <div class="flex-row" style="gap:6px;">
-        <button type="button" class="pill-btn ${vocabUi.hideTr ? 'btn-soft' : ''}" id="toggleHideTrBtn">
-          ${vocabUi.hideTr ? '👁 Türkçeleri Göster' : '🙈 Türkçeleri Gizle'}
+
+      ${
+        vocabUi.presentLayout === 'spotlight'
+          ? `
+        <button type="button" class="pill-btn ${vocabUi.spotlightAskMode ? 'btn-soft' : ''}" id="toggleSpotAskModeBtn" title="Açıkken her yeni kelimede Türkçe anlamı gizli başlar; dokununca açılır">
+          ${vocabUi.spotlightAskMode ? '🎯 Sorarak Göster: Açık' : '🎯 Sorarak Göster (Anlam Gizli)'}
         </button>
-        <button type="button" class="pill-btn ${vocabUi.hideEn ? 'btn-soft' : ''}" id="toggleHideEnBtn">
-          ${vocabUi.hideEn ? '👁 İngilizceleri Göster' : '🙈 İngilizceleri Gizle'}
-        </button>
-      </div>
+      `
+          : `
+        <div class="flex-row" style="gap:6px;">
+          <button type="button" class="pill-btn ${vocabUi.hideTr ? 'btn-soft' : ''}" id="toggleHideTrBtn">
+            ${vocabUi.hideTr ? '👁 Türkçeleri Göster' : '🙈 Türkçeleri Gizle'}
+          </button>
+          <button type="button" class="pill-btn ${vocabUi.hideEn ? 'btn-soft' : ''}" id="toggleHideEnBtn">
+            ${vocabUi.hideEn ? '👁 İngilizceleri Göster' : '🙈 İngilizceleri Gizle'}
+          </button>
+        </div>
+      `
+      }
     </div>
+  `;
 
-    ${
-      list.length === 0
-        ? `<div class="panel" style="text-align:center;padding:34px 16px;">
-             <div style="font-size:2rem;">✨</div>
-             <p class="muted" style="margin:8px 0 0;">Bu durum filtresinde kelime yok. Yukarıdan "Tümü" seçeneğine geçebilirsin.</p>
-           </div>`
-        : `
-      <div class="vocab-study-grid">
+  if (list.length === 0) {
+    return `
+      ${controlsBar}
+      <div class="panel" style="text-align:center;padding:38px 18px;">
+        <div style="font-size:2.2rem;">✨</div>
+        <p class="muted" style="margin:8px 0 0;">Bu durum filtresinde kelime yok. Yukarıdan "Tümü" seçeneğine geçebilirsin.</p>
+      </div>
+    `;
+  }
+
+  if (vocabUi.presentLayout === 'spotlight') {
+    return `${controlsBar}${renderSpotlightDeck(band, student, store, list)}`;
+  }
+
+  return `${controlsBar}${renderEditorialGallery(band, student, store, list)}`;
+}
+
+function renderSpotlightDeck(band, student, store, list) {
+  const safeIdx = ((vocabUi.spotlightIdx % list.length) + list.length) % list.length;
+  vocabUi.spotlightIdx = safeIdx;
+  const c = list[safeIdx];
+  const isKnown = student.knownCardIds.includes(c.id);
+  const isRetry = student.retryCardIds.includes(c.id);
+  const unitObj = band.units.find((u) => u.id === c.unitId);
+  const tone = getPosTone(c.pos);
+  const showTr = !vocabUi.spotlightAskMode || vocabUi.spotlightRevealedTr;
+
+  return `
+    <div class="vocab-spotlight-stage">
+      <article class="vocab-spotlight-card ${isKnown ? 'is-known' : isRetry ? 'is-retry' : ''}" id="vocabSpotlightCard">
+        <!-- Slide Header -->
+        <div class="flex-between" style="gap:10px;">
+          <div class="flex-row" style="gap:6px;">
+            <span class="tag-chip accent">${unitObj ? `Ünite ${unitObj.number}: ${esc(unitObj.trTitle)}` : '⭐ Derse Özel'}</span>
+            ${c.pos ? `<span class="tag-chip">${esc(c.pos)}</span>` : ''}
+            ${
+              isKnown
+                ? '<span class="tag-chip" style="color:var(--success);border-color:color-mix(in oklch, var(--success) 45%, var(--border));">✓ Öğrenildi</span>'
+                : isRetry
+                ? '<span class="tag-chip" style="color:var(--warning);border-color:color-mix(in oklch, var(--warning) 45%, var(--border));">🔁 Tekrar Listesinde</span>'
+                : ''
+            }
+          </div>
+          <span class="small muted" style="font-weight:800;font-variant-numeric:tabular-nums;">${safeIdx + 1} / ${list.length}</span>
+        </div>
+
+        <!-- Giant Illustrated Word Hero -->
+        <div class="vocab-spotlight-hero">
+          <div class="vocab-medallion ${tone}" aria-hidden="true">${c.emoji}</div>
+          <div class="vocab-spotlight-titles">
+            <h2 class="vocab-spotlight-word">${esc(c.en)}</h2>
+            ${renderSyllableChips(c.syllables)}
+          </div>
+        </div>
+
+        <!-- Tap-to-Reveal Turkish Meaning Bar -->
+        <button type="button" class="vocab-meaning-stage ${showTr ? '' : 'masked'}" id="vSpotRevealTrBtn">
+          ${
+            showTr
+              ? `<div>
+                   <div class="vocab-context-kicker" style="color:var(--primary);margin-bottom:2px;">🇹🇷 TÜRKÇE ANLAMI</div>
+                   <div class="vocab-meaning-tr">${esc(c.tr)}</div>
+                 </div>
+                 <span class="small muted">${vocabUi.spotlightAskMode ? 'Gizlemek için dokun' : ''}</span>`
+              : `<div style="font-weight:700;font-size:1rem;">👁 Türkçesini Göster — Öğrenciye sorduktan sonra dokun</div>
+                 <span class="tag-chip accent">Aç</span>`
+          }
+        </button>
+
+        <!-- Clean 2-Column Chunk & Contextual Example Strip (Zero nested boxes!) -->
+        <div class="vocab-context-strip">
+          <div class="vocab-context-col">
+            <span class="vocab-context-kicker">🧩 Doğal Kalıp</span>
+            <div class="vocab-chunk-pill">${esc(c.chunk || c.en)}</div>
+          </div>
+          <div class="vocab-context-col">
+            <span class="vocab-context-kicker">💬 Bağlamda Örnek Cümle</span>
+            <p class="vocab-spotlight-sentence">“${c.example ? highlightWordInSentence(c.example, c.en) : esc(c.en)}”</p>
+          </div>
+        </div>
+
+        ${
+          !store.studentMode && c.note
+            ? `<div class="vocab-teacher-hook"><strong>👩‍🏫 Öğretmen Çağrışım İpucu:</strong> ${esc(c.note)}</div>`
+            : ''
+        }
+
+        <!-- Tablet Ergonomic Thumb Dock -->
+        <div class="vocab-spotlight-dock">
+          <button type="button" class="btn btn-secondary" id="vSpotPrevBtn" aria-label="Önceki kelime">← Önceki</button>
+          <button type="button" class="btn btn-danger-soft" data-vmark-retry="${esc(c.id)}" data-vspot-advance="1">🔁 Tekrar</button>
+          <button type="button" class="btn btn-success" data-vmark-known="${esc(c.id)}" data-vspot-advance="1">✅ Öğrendi (+1 ⭐)</button>
+          <button type="button" class="btn btn-primary" id="vSpotNextBtn" aria-label="Sonraki kelime">Sonraki →</button>
+        </div>
+      </article>
+
+      <!-- Interactive Word Filmstrip (1-Tap Jump on Tablet) -->
+      <div class="vocab-filmstrip" role="tablist" aria-label="Ünite kelimeleri">
         ${list
-          .map((c) => {
-            const isKnown = student.knownCardIds.includes(c.id);
-            const isRetry = student.retryCardIds.includes(c.id);
-            const peeked = vocabUi.peekIds.has(c.id);
-            const maskEn = vocabUi.hideEn && !peeked;
-            const maskTr = vocabUi.hideTr && !peeked;
-            const unitObj = band.units.find((u) => u.id === c.unitId);
-
+          .map((item, i) => {
+            const st = student.knownCardIds.includes(item.id)
+              ? 'known'
+              : student.retryCardIds.includes(item.id)
+              ? 'retry'
+              : '';
             return `
-              <article class="panel vocab-study-card ${isKnown ? 'is-known' : isRetry ? 'is-retry' : ''}">
-                <div class="flex-between" style="gap:8px;margin-bottom:8px;">
-                  <div class="flex-row" style="gap:6px;">
-                    <span style="font-size:1.55rem;">${c.emoji}</span>
-                    ${c.pos ? `<span class="tag-chip">${esc(c.pos)}</span>` : ''}
-                    ${unitObj ? `<span class="tag-chip accent">Ü${unitObj.number}</span>` : '<span class="tag-chip accent">⭐ Özel</span>'}
-                  </div>
-                  ${
-                    isKnown
-                      ? '<span class="tag-chip" style="color:var(--success);border-color:var(--success);">✓ Öğrenildi</span>'
-                      : isRetry
-                      ? '<span class="tag-chip" style="color:var(--warning);border-color:var(--warning);">🔁 Tekrar</span>'
-                      : '<span class="small muted">Yeni</span>'
-                  }
-                </div>
-
-                <div class="vocab-word-head">
-                  <button type="button" class="vocab-reveal-box ${maskEn ? 'masked' : ''}" data-vpeek="${esc(c.id)}" title="Gizliyse tıklayıp aç">
-                    <span class="vocab-en-big">${maskEn ? '•••••• (tıkla)' : esc(c.en)}</span>
-                  </button>
-                  <button type="button" class="vocab-reveal-box ${maskTr ? 'masked' : ''}" data-vpeek="${esc(c.id)}" title="Gizliyse tıklayıp aç">
-                    <span class="vocab-tr-big">${maskTr ? '•••••• (tıkla)' : esc(c.tr)}</span>
-                  </button>
-                </div>
-
-                ${
-                  c.syllables && !maskEn
-                    ? `<div class="vocab-meta-line">🔤 Heceleme / Yazım: <code>${esc(c.syllables)}</code></div>`
-                    : ''
-                }
-                ${
-                  c.chunk && !maskEn
-                    ? `<div class="vocab-meta-line">🧩 Kalıp: <strong>${esc(c.chunk)}</strong></div>`
-                    : ''
-                }
-
-                ${
-                  c.example
-                    ? `<div class="vocab-example-box">“${maskEn ? esc(blankWordInSentence(c.example, c.en).text) : highlightWordInSentence(c.example, c.en)}”</div>`
-                    : ''
-                }
-
-                ${
-                  !store.studentMode && c.note
-                    ? `<div class="small muted" style="margin-top:6px;"><strong>💡 Not:</strong> ${esc(c.note)}</div>`
-                    : ''
-                }
-
-                <div class="flex-between mt-12" style="padding-top:10px;border-top:1px solid var(--border);">
-                  <button type="button" class="btn btn-danger-soft btn-sm" data-vmark-retry="${esc(c.id)}">🔁 Tekrar</button>
-                  <button type="button" class="btn btn-success btn-sm" data-vmark-known="${esc(c.id)}">✅ Öğrendi (+1 ⭐)</button>
-                </div>
-              </article>
+              <button type="button" class="vocab-film-chip ${i === safeIdx ? 'active' : ''}" data-vspot-jump="${i}">
+                <span class="vocab-status-dot ${st}"></span>
+                <span>${item.emoji} ${esc(item.en)}</span>
+              </button>
             `;
           })
           .join('')}
       </div>
-    `
-    }
+    </div>
+  `;
+}
+
+function renderEditorialGallery(band, student, store, list) {
+  return `
+    <div class="vocab-study-grid">
+      ${list
+        .map((c, idx) => {
+          const isKnown = student.knownCardIds.includes(c.id);
+          const isRetry = student.retryCardIds.includes(c.id);
+          const peeked = vocabUi.peekIds.has(c.id);
+          const maskEn = vocabUi.hideEn && !peeked;
+          const maskTr = vocabUi.hideTr && !peeked;
+          const unitObj = band.units.find((u) => u.id === c.unitId);
+          const tone = getPosTone(c.pos);
+
+          return `
+            <article class="vocab-study-card ${isKnown ? 'is-known' : isRetry ? 'is-retry' : ''}">
+              <div class="vocab-card-top">
+                <div class="vocab-medallion sm ${tone}" aria-hidden="true">${c.emoji}</div>
+                <div class="vocab-card-identity">
+                  <div class="vocab-card-word-row">
+                    <button type="button" class="vocab-reveal-box ${maskEn ? 'masked' : ''}" data-vpeek="${esc(c.id)}" title="Gizliyse tıklayıp aç">
+                      <span class="vocab-en-big">${maskEn ? '•••••• (tıkla)' : esc(c.en)}</span>
+                    </button>
+                    <button type="button" class="vocab-reveal-box ${maskTr ? 'masked' : ''}" data-vpeek="${esc(c.id)}" title="Gizliyse tıklayıp aç">
+                      <span class="vocab-tr-pill">${maskTr ? '•••• (aç)' : esc(c.tr)}</span>
+                    </button>
+                  </div>
+                  <div class="flex-row" style="gap:6px;margin-top:2px;">
+                    ${!maskEn ? renderSyllableChips(c.syllables) : ''}
+                    ${c.pos ? `<span class="tag-chip">${esc(c.pos)}</span>` : ''}
+                    ${unitObj ? `<span class="tag-chip">Ü${unitObj.number}</span>` : '<span class="tag-chip accent">⭐ Özel</span>'}
+                  </div>
+                </div>
+              </div>
+
+              <div class="vocab-card-body">
+                ${
+                  c.example
+                    ? `<p class="vocab-example-line">“${maskEn ? esc(blankWordInSentence(c.example, c.en).text) : highlightWordInSentence(c.example, c.en)}”</p>`
+                    : ''
+                }
+                ${c.chunk && !maskEn ? `<div class="small muted">🧩 Kalıp: <strong>${esc(c.chunk)}</strong></div>` : ''}
+                ${!store.studentMode && c.note ? `<div class="small muted">💡 ${esc(c.note)}</div>` : ''}
+              </div>
+
+              <div class="flex-between" style="padding-top:10px;border-top:1px solid var(--border);margin-top:auto;">
+                <button type="button" class="pill-btn" data-vgal-spot="${idx}">🖥️ Sahnede Aç</button>
+                <div class="flex-row" style="gap:6px;">
+                  <button type="button" class="btn btn-danger-soft btn-sm" data-vmark-retry="${esc(c.id)}">🔁</button>
+                  <button type="button" class="btn btn-success btn-sm" data-vmark-known="${esc(c.id)}">✅ Öğrendi (+1 ⭐)</button>
+                </div>
+              </div>
+            </article>
+          `;
+        })
+        .join('')}
+    </div>
   `;
 }
 
@@ -294,11 +451,12 @@ function renderSpellingMode(band, student) {
   const blanked = blankWordInSentence(card.example, card.en);
   const targetClean = cleanLetters(card.en);
   const builtStr = vocabUi.spellPlaced.map((p) => p.ch).join('');
+  const tone = getPosTone(card.pos);
 
   return `
     <div class="study-stage">
       <div class="session-bar">
-        <span class="small muted" style="font-weight:700;">🔤 Harf & Yazım ${vocabUi.spellIdx + 1} / ${total}</span>
+        <span class="small muted" style="font-weight:700;font-variant-numeric:tabular-nums;">🔤 Harf & Yazım ${vocabUi.spellIdx + 1} / ${total}</span>
         <div class="session-progress-track"><div class="session-progress-fill" style="width:${pct}%"></div></div>
         <button type="button" class="btn btn-secondary btn-sm" id="vSpellNextSkip">Atla →</button>
       </div>
@@ -314,13 +472,15 @@ function renderSpellingMode(band, student) {
         </div>
 
         <div class="prompt-sentence-box" style="text-align:center;">
-          <div style="font-size:2.6rem;margin-bottom:6px;">${card.emoji}</div>
+          <div style="display:flex;justify-content:center;margin-bottom:10px;">
+            <div class="vocab-medallion sm ${tone}" aria-hidden="true">${card.emoji}</div>
+          </div>
           <div class="card-direction-label">🇹🇷 BU KELİMENİN İNGİLİZCESİNİ YAZ</div>
-          <p class="prompt-sentence" style="font-size:1.6rem;">${esc(card.tr)}</p>
+          <p class="prompt-sentence" style="font-size:1.65rem;">${esc(card.tr)}</p>
           ${card.example ? `<div class="card-sub-text" style="margin-top:8px;">Bağlam: “${esc(blanked.text)}”</div>` : ''}
         </div>
 
-        <div class="tile-dropzone" style="justify-content:center;min-height:56px;">
+        <div class="tile-dropzone" style="justify-content:center;min-height:60px;">
           ${
             vocabUi.spellPlaced.length
               ? vocabUi.spellPlaced
@@ -364,7 +524,7 @@ function renderSpellingMode(band, student) {
                 : ''
             }
           </div>
-          ${card.syllables && vocabUi.spellStatus ? `<span class="small muted">Heceleme: <code>${esc(card.syllables)}</code></span>` : ''}
+          ${card.syllables && vocabUi.spellStatus ? renderSyllableChips(card.syllables) : ''}
         </div>
 
         ${
@@ -402,7 +562,7 @@ function renderClozeMode(band, student) {
   return `
     <div class="study-stage">
       <div class="session-bar">
-        <span class="small muted" style="font-weight:700;">🧩 Bağlamda Kelime ${vocabUi.clozeIdx + 1} / ${total}</span>
+        <span class="small muted" style="font-weight:700;font-variant-numeric:tabular-nums;">🧩 Bağlamda Kelime ${vocabUi.clozeIdx + 1} / ${total}</span>
         <div class="session-progress-track"><div class="session-progress-fill" style="width:${pct}%"></div></div>
         <button type="button" class="btn btn-secondary btn-sm" id="vClozeSkipBtn">Sonraki →</button>
       </div>
@@ -473,6 +633,7 @@ function renderRapidQuizMode(band, student) {
   const correctAns = isEnToTr ? card.tr : card.en;
   const answered = vocabUi.quizPicked !== null;
   const isRight = vocabUi.quizPicked === correctAns;
+  const tone = getPosTone(card.pos);
 
   return `
     <div class="study-stage">
@@ -481,7 +642,7 @@ function renderRapidQuizMode(band, student) {
           <button type="button" class="pill-btn ${isEnToTr ? 'btn-soft' : ''}" data-vqdir="en-tr">🇬🇧 EN → 🇹🇷 TR</button>
           <button type="button" class="pill-btn ${!isEnToTr ? 'btn-soft' : ''}" data-vqdir="tr-en">🇹🇷 TR → 🇬🇧 EN</button>
         </div>
-        ${vocabUi.quizCombo >= 2 ? `<span class="combo-pill">🔥 ${vocabUi.quizCombo}x Seri!</span>` : `<span class="tag-chip">${vocabUi.quizIdx + 1} / ${total}</span>`}
+        ${vocabUi.quizCombo >= 2 ? `<span class="combo-pill">🔥 ${vocabUi.quizCombo}x Seri!</span>` : `<span class="tag-chip" style="font-variant-numeric:tabular-nums;">${vocabUi.quizIdx + 1} / ${total}</span>`}
       </div>
 
       <div class="session-bar">
@@ -492,9 +653,11 @@ function renderRapidQuizMode(band, student) {
 
       <div class="translation-card">
         <div class="prompt-sentence-box" style="text-align:center;">
-          <div style="font-size:2.4rem;margin-bottom:6px;">${card.emoji}</div>
+          <div style="display:flex;justify-content:center;margin-bottom:10px;">
+            <div class="vocab-medallion sm ${tone}" aria-hidden="true">${card.emoji}</div>
+          </div>
           <div class="card-direction-label">${isEnToTr ? '🇬🇧 BUNUN TÜRKÇESİ NEDİR?' : '🇹🇷 BUNUN İNGİLİZCESİ NEDİR?'}</div>
-          <p class="prompt-sentence" style="font-size:1.72rem;">${esc(promptText)}</p>
+          <p class="prompt-sentence" style="font-size:1.75rem;">${esc(promptText)}</p>
           ${isEnToTr && card.chunk ? `<div class="card-sub-text">Kalıp: ${esc(card.chunk)}</div>` : ''}
         </div>
 
@@ -541,11 +704,11 @@ function renderAddCustomVocabMode(band, student) {
       <div class="panel mb-16">
         <div class="panel-header">
           <h3 class="panel-title">＋ ${esc(student.name)} İçin Derse Özel Kelime Ekle</h3>
-          <span class="tag-chip accent">Tüm Kelime Oyunlarına Anında Eklenir</span>
+          <span class="tag-chip accent">Sahne Sunumu & Tüm Oyunlara Anında Eklenir</span>
         </div>
         <form id="vocabStudioAddForm" style="display:flex;flex-direction:column;gap:12px;">
           <div class="flex-row">
-            <input class="text-input" name="emoji" value="⭐" style="width:70px;text-align:center;" aria-label="Emoji" />
+            <input class="text-input" name="emoji" value="⭐" style="width:72px;text-align:center;" aria-label="Emoji" />
             <input class="text-input" name="en" placeholder="İngilizce kelime / kalıp (ör. dictionary)" required style="flex:1 1 170px;" />
             <input class="text-input" name="tr" placeholder="Türkçe anlamı (ör. sözlük)" required style="flex:1 1 170px;" />
           </div>
@@ -603,6 +766,8 @@ export function bindVocabStudioEvents({
   rerender,
 }) {
   const allBandCards = getAllCardsForBand(band, student);
+  const scoped = filterByUnit(allBandCards, student);
+  const presentList = getFilteredPresentList(scoped, student);
 
   container.querySelectorAll('[data-vsub]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -619,13 +784,97 @@ export function bindVocabStudioEvents({
     });
   });
 
-  // --- Present mode events ---
-  container.querySelectorAll('[data-vfilter]').forEach((btn) => {
+  // --- Present mode: Spotlight & Gallery controls ---
+  container.querySelectorAll('[data-vlayout]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      vocabUi.filterStatus = btn.dataset.vfilter;
+      vocabUi.presentLayout = btn.dataset.vlayout;
+      playSfx('click', soundEnabled);
       rerender(false);
     });
   });
+
+  container.querySelectorAll('[data-vfilter]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      vocabUi.filterStatus = btn.dataset.vfilter;
+      vocabUi.spotlightIdx = 0;
+      vocabUi.spotlightRevealedTr = !vocabUi.spotlightAskMode;
+      rerender(false);
+    });
+  });
+
+  container.querySelector('#toggleSpotAskModeBtn')?.addEventListener('click', () => {
+    vocabUi.spotlightAskMode = !vocabUi.spotlightAskMode;
+    vocabUi.spotlightRevealedTr = !vocabUi.spotlightAskMode;
+    playSfx('click', soundEnabled);
+    rerender(false);
+  });
+
+  container.querySelector('#vSpotRevealTrBtn')?.addEventListener('click', () => {
+    if (!vocabUi.spotlightAskMode) return;
+    vocabUi.spotlightRevealedTr = !vocabUi.spotlightRevealedTr;
+    playSfx('flip', soundEnabled);
+    rerender(false);
+  });
+
+  const stepSpotlight = (delta) => {
+    if (!presentList.length) return;
+    vocabUi.spotlightIdx = (vocabUi.spotlightIdx + delta + presentList.length) % presentList.length;
+    vocabUi.spotlightRevealedTr = !vocabUi.spotlightAskMode;
+    playSfx('click', soundEnabled);
+    rerender(false);
+  };
+
+  container.querySelector('#vSpotPrevBtn')?.addEventListener('click', () => stepSpotlight(-1));
+  container.querySelector('#vSpotNextBtn')?.addEventListener('click', () => stepSpotlight(1));
+
+  container.querySelectorAll('[data-vspot-jump]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      vocabUi.spotlightIdx = Number(btn.dataset.vspotJump) || 0;
+      vocabUi.spotlightRevealedTr = !vocabUi.spotlightAskMode;
+      playSfx('click', soundEnabled);
+      rerender(false);
+    });
+  });
+
+  container.querySelectorAll('[data-vgal-spot]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      vocabUi.presentLayout = 'spotlight';
+      vocabUi.spotlightIdx = Number(btn.dataset.vgalSpot) || 0;
+      vocabUi.spotlightRevealedTr = !vocabUi.spotlightAskMode;
+      playSfx('flip', soundEnabled);
+      rerender(false);
+    });
+  });
+
+  // Tablet Touch-Swipe Support on Spotlight Card
+  const spotCard = container.querySelector('#vocabSpotlightCard');
+  if (spotCard) {
+    let startX = null;
+    let startY = null;
+    spotCard.addEventListener(
+      'touchstart',
+      (e) => {
+        if (e.touches.length !== 1) return;
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+      },
+      { passive: true }
+    );
+    spotCard.addEventListener(
+      'touchend',
+      (e) => {
+        if (startX === null || !e.changedTouches.length) return;
+        const dx = e.changedTouches[0].clientX - startX;
+        const dy = e.changedTouches[0].clientY - startY;
+        startX = null;
+        startY = null;
+        if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+          stepSpotlight(dx < 0 ? 1 : -1);
+        }
+      },
+      { passive: true }
+    );
+  }
 
   container.querySelector('#toggleHideTrBtn')?.addEventListener('click', () => {
     vocabUi.hideTr = !vocabUi.hideTr;
@@ -659,6 +908,10 @@ export function bindVocabStudioEvents({
       saveTeacherStore(store);
       playSfx('success', soundEnabled);
       notify('⭐ Kelime öğrenildi olarak işaretlendi! (+1 ⭐)', 'xp');
+      if (btn.dataset.vspotAdvance && presentList.length > 1) {
+        vocabUi.spotlightIdx = (vocabUi.spotlightIdx + 1) % presentList.length;
+        vocabUi.spotlightRevealedTr = !vocabUi.spotlightAskMode;
+      }
       rerender(false);
     });
   });
@@ -671,6 +924,10 @@ export function bindVocabStudioEvents({
       saveTeacherStore(store);
       playSfx('click', soundEnabled);
       notify('🔁 Kelime tekrar listesine alındı.');
+      if (btn.dataset.vspotAdvance && presentList.length > 1) {
+        vocabUi.spotlightIdx = (vocabUi.spotlightIdx + 1) % presentList.length;
+        vocabUi.spotlightRevealedTr = !vocabUi.spotlightAskMode;
+      }
       rerender(false);
     });
   });

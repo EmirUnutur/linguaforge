@@ -26,7 +26,7 @@ import { evaluateTranslation } from '../engine/evaluator.js';
 import { playSfx } from '../engine/audio.js';
 import { esc, shuffle } from '../engine/ui.js';
 import { renderPlanTab, bindPlanTabEvents } from './teacherPlan.js';
-import { renderVocabStudioTab, bindVocabStudioEvents, rebuildVocabStudio } from './teacherVocab.js';
+import { renderVocabStudioTab, bindVocabStudioEvents, rebuildVocabStudio, focusWordInSpotlight } from './teacherVocab.js';
 
 const store = loadTeacherStore();
 
@@ -34,6 +34,7 @@ const ui = {
   tab: 'plan', // 'plan' | 'vocab' | 'cards' | 'builder' | 'quiz' | 'speaking' | 'board' | 'report'
   activePlanUnitId: null,
   revealedCcqs: new Set(),
+  focusMode: false,
   showAddStudentForm: false,
   // Live timer (seconds)
   timerPresetMin: 40,
@@ -177,9 +178,11 @@ export function setTeacherBand(bandId, unitId = null) {
 
 export function cleanupTeacherView() {
   stopTimer();
+  document.body.classList.remove('teacher-focus-mode');
 }
 
 export function renderTeacherView(container, ctx, { rebuild = true } = {}) {
+  document.body.classList.toggle('teacher-focus-mode', ui.focusMode);
   const student = getActiveStudent(store);
   const band = getTeacherBand(student.bandId);
 
@@ -206,6 +209,14 @@ export function renderTeacherView(container, ctx, { rebuild = true } = {}) {
         </div>
 
         <div class="teacher-bar-actions">
+          <button
+            type="button"
+            class="pill-btn ${ui.focusMode ? 'btn-soft' : ''}"
+            id="toggleFocusModeBtn"
+            title="Tablette veya derste yan menüyü gizleyip tam genişlikte ders ver"
+          >
+            ${ui.focusMode ? '⤡ Kenar Menüyü Aç' : '⤢ Tam Ekran Ders'}
+          </button>
           <button
             type="button"
             class="pill-btn ${store.studentMode ? 'btn-soft' : ''}"
@@ -858,11 +869,11 @@ function renderSpeakingTab(band, student) {
 /* ==================== TAB 6: INTERACTIVE CANVAS WHITEBOARD ==================== */
 function renderWhiteboardTab(band, student) {
   const colors = [
-    { hex: '#161B26', name: 'Siyah' },
-    { hex: '#3730A3', name: 'İndigo' },
-    { hex: '#0D9488', name: 'Zümrüt' },
-    { hex: '#DC2626', name: 'Kırmızı' },
-    { hex: '#D97706', name: 'Amber' },
+    { hex: '#161B26', name: 'Mürekkep' },
+    { hex: '#185E4E', name: 'Çam Yeşili' },
+    { hex: '#2563EB', name: 'Ege Mavisi' },
+    { hex: '#C2410C', name: 'Toprak Kırmızı' },
+    { hex: '#D97706', name: 'Hardal' },
   ];
 
   return `
@@ -960,7 +971,7 @@ function redrawWhiteboard(canvas) {
     ].forEach((pt) => {
       ctx2d.beginPath();
       ctx2d.arc(pt.x, midY, 8, 0, Math.PI * 2);
-      ctx2d.fillStyle = '#3730A3';
+      ctx2d.fillStyle = '#185E4E';
       ctx2d.fill();
       ctx2d.fillStyle = '#1E293B';
       ctx2d.textAlign = 'center';
@@ -979,12 +990,12 @@ function redrawWhiteboard(canvas) {
   } else if (ui.wbTemplate === 'prepositions') {
     const bx = w / 2 - 90;
     const by = h / 2 - 60;
-    ctx2d.fillStyle = 'rgba(79, 70, 229, 0.08)';
+    ctx2d.fillStyle = 'rgba(24, 94, 78, 0.09)';
     ctx2d.fillRect(bx, by, 180, 120);
-    ctx2d.strokeStyle = '#4F46E5';
+    ctx2d.strokeStyle = '#185E4E';
     ctx2d.lineWidth = 3;
     ctx2d.strokeRect(bx, by, 180, 120);
-    ctx2d.fillStyle = '#3730A3';
+    ctx2d.fillStyle = '#185E4E';
     ctx2d.textAlign = 'center';
     ctx2d.fillText('ON (üstünde)', w / 2, by - 18);
     ctx2d.fillText('IN (içinde)', w / 2, by + 66);
@@ -1181,6 +1192,14 @@ function bindTeacherChrome(container, ctx, band, student) {
     });
   });
 
+  container.querySelector('#toggleFocusModeBtn')?.addEventListener('click', () => {
+    ui.focusMode = !ui.focusMode;
+    document.body.classList.toggle('teacher-focus-mode', ui.focusMode);
+    playSfx('click', state.settings.sound);
+    notify(ui.focusMode ? '⤢ Tam Ekran Ders Modu açıldı.' : '⤡ Kenar menü geri açıldı.');
+    renderTeacherView(container, ctx, { rebuild: false });
+  });
+
   container.querySelector('#toggleStudentModeBtn')?.addEventListener('click', () => {
     store.studentMode = !store.studentMode;
     saveTeacherStore(store);
@@ -1315,6 +1334,17 @@ function bindActiveTabEvents(container, ctx, band, student) {
         ui.cardRetryOnly = false;
         playSfx('click', state.settings.sound);
         renderTeacherView(container, ctx, { rebuild: true });
+      },
+      onOpenWordInSpotlight: (unitId, cardId) => {
+        student.unitId = unitId;
+        ui.activePlanUnitId = unitId;
+        saveTeacherStore(store);
+        ui.tab = 'vocab';
+        rebuildDecks(band, student);
+        const scoped = filterByUnit(getAllCardsForBand(band, student), student);
+        focusWordInSpotlight(cardId, scoped);
+        playSfx('flip', state.settings.sound);
+        renderTeacherView(container, ctx, { rebuild: false });
       },
       onPrintWorksheet: () => triggerWorksheetPrint(band, student, notify),
       notify,

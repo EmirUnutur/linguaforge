@@ -9,6 +9,7 @@
  *   - Ünite Hedef Kelimeleri önizlemesi + Kelime Öğrenme Stüdyosu geçişi
  */
 import { esc } from '../engine/ui.js';
+import { getPosTone, renderSyllableChips, highlightWordInSentence } from './teacherVocab.js';
 
 const TAB_LABELS = {
   vocab: '📚 Kelimeye Geç',
@@ -278,43 +279,55 @@ export function renderPlanTab({ band, student, store, activePlanUnitId, revealed
           </div>
         </section>
 
-        <!-- Unit Target Vocabulary Preview + Direct Jump to Vocab Studio -->
+        <!-- Unit Target Vocabulary Preview (Editorial Medallion Tiles — Tap any word for Spotlight Slide!) -->
         <section class="panel">
           <div class="panel-header">
             <div>
               <h3 class="panel-title">📚 Ünite Hedef Kelimeleri (${unitCards.length} Kelime)</h3>
-              <span class="small muted">Heceleme, kalıp, harf avı ve bağlamda boşluk doldurma için Kelime Öğrenme bölümünü aç</span>
+              <span class="small muted">Herhangi bir kelime kartına dokunarak doğrudan tablet Sahne Sunumunu açabilirsin</span>
             </div>
             <div class="flex-row">
-              <button type="button" class="btn btn-primary btn-sm" data-launch-unit="${esc(activeUnit.id)}" data-target-tab="vocab">📚 Kelime Öğrenme Stüdyosu →</button>
+              <button type="button" class="btn btn-primary btn-sm" data-launch-unit="${esc(activeUnit.id)}" data-target-tab="vocab">🖥️ Sahne Sunumunu Aç →</button>
               <button type="button" class="btn btn-secondary btn-sm" data-launch-unit="${esc(activeUnit.id)}" data-target-tab="builder">🧩 Cümle Tahtası →</button>
             </div>
           </div>
-          <div class="vocab-list-grid">
+          <div class="plan-vocab-grid">
             ${unitCards
               .map((c) => {
                 const isKnown = student.knownCardIds.includes(c.id);
                 const isRetry = student.retryCardIds.includes(c.id);
+                const tone = getPosTone(c.pos);
                 return `
-                  <div class="vocab-row-card" style="padding:12px 14px;">
-                    <div class="flex-between">
-                      <div class="flex-row" style="gap:6px;">
-                        <span style="font-size:1.3rem;">${c.emoji}</span>
-                        <strong style="font-family:var(--font-serif);font-size:1.12rem;">${esc(c.en)}</strong>
-                        ${c.pos ? `<span class="tag-chip" style="font-size:0.7rem;padding:2px 7px;">${esc(c.pos)}</span>` : ''}
+                  <button
+                    type="button"
+                    class="plan-vocab-tile ${isKnown ? 'is-known' : isRetry ? 'is-retry' : ''}"
+                    data-plan-spot-word="${esc(c.id)}"
+                    data-plan-spot-unit="${esc(activeUnit.id)}"
+                  >
+                    <div class="vocab-card-top">
+                      <div class="vocab-medallion sm ${tone}" aria-hidden="true">${c.emoji}</div>
+                      <div class="vocab-card-identity">
+                        <div class="vocab-card-word-row">
+                          <span class="vocab-en-big">${esc(c.en)}</span>
+                          <span class="vocab-tr-pill">${esc(c.tr)}</span>
+                        </div>
+                        <div class="flex-row" style="gap:6px;margin-top:2px;">
+                          ${renderSyllableChips(c.syllables)}
+                          ${c.pos ? `<span class="tag-chip">${esc(c.pos)}</span>` : ''}
+                        </div>
                       </div>
-                      <span style="font-weight:700;color:var(--primary);font-size:0.88rem;">${esc(c.tr)}</span>
                     </div>
-                    ${c.syllables ? `<div class="small muted" style="font-family:var(--font-mono);font-size:0.76rem;">Yazım/Hece: ${esc(c.syllables)}</div>` : ''}
-                    <div class="small muted" style="margin-top:3px;">${esc(c.example)}</div>
-                    ${
-                      isKnown
-                        ? `<div class="small" style="color:var(--success);font-weight:700;margin-top:4px;">✓ Öğrenildi</div>`
-                        : isRetry
-                        ? `<div class="small" style="color:var(--warning);font-weight:700;margin-top:4px;">🔁 Tekrar listesinde</div>`
-                        : ''
-                    }
-                  </div>
+
+                    <div class="vocab-card-body">
+                      ${c.example ? `<p class="vocab-example-line">“${highlightWordInSentence(c.example, c.en)}”</p>` : ''}
+                      <div class="flex-between" style="margin-top:4px;">
+                        <span class="small muted">${c.chunk ? `🧩 ${esc(c.chunk)}` : ''}</span>
+                        <span class="small" style="font-weight:700;color:${isKnown ? 'var(--success)' : isRetry ? 'var(--warning)' : 'var(--primary)'};">
+                          ${isKnown ? '✓ Öğrenildi' : isRetry ? '🔁 Tekrar' : '🖥️ Sahnede Sun →'}
+                        </span>
+                      </div>
+                    </div>
+                  </button>
                 `;
               })
               .join('')}
@@ -325,13 +338,17 @@ export function renderPlanTab({ band, student, store, activePlanUnitId, revealed
   `;
 }
 
-export function bindPlanTabEvents({ container, band, student, store, saveTeacherStore, revealedCcqs, onSelectUnit, onLaunchUnit, onPrintWorksheet, notify, rerender }) {
+export function bindPlanTabEvents({ container, band, student, store, saveTeacherStore, revealedCcqs, onSelectUnit, onLaunchUnit, onOpenWordInSpotlight, onPrintWorksheet, notify, rerender }) {
   container.querySelectorAll('[data-plan-unit]').forEach((btn) => {
     btn.addEventListener('click', () => onSelectUnit(btn.dataset.planUnit));
   });
 
   container.querySelectorAll('[data-launch-unit]').forEach((btn) => {
     btn.addEventListener('click', () => onLaunchUnit(btn.dataset.launchUnit, btn.dataset.targetTab || 'vocab'));
+  });
+
+  container.querySelectorAll('[data-plan-spot-word]').forEach((btn) => {
+    btn.addEventListener('click', () => onOpenWordInSpotlight(btn.dataset.planSpotUnit, btn.dataset.planSpotWord));
   });
 
   container.querySelectorAll('[data-toggle-ccq]').forEach((btn) => {

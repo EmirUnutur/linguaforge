@@ -35,13 +35,13 @@ export function openPrintableWorksheet({ student, band, unit, cards, exercises, 
       align-items: center;
       padding: 12px 16px;
       margin-bottom: 20px;
-      background: #EEF2FF;
-      border: 1px solid #C7D2FE;
+      background: #EDF6F3;
+      border: 1px solid #B7DDD2;
       border-radius: 10px;
     }
     .print-btn {
-      background: #3730A3;
-      color: #fff;
+      background: #185E4E;
+      color: #FAF8F4;
       border: none;
       padding: 9px 18px;
       border-radius: 8px;
@@ -68,13 +68,13 @@ export function openPrintableWorksheet({ student, band, unit, cards, exercises, 
       font-size: 14px;
       text-transform: uppercase;
       letter-spacing: 0.04em;
-      border-left: 4px solid #3730A3;
+      border-left: 4px solid #185E4E;
       padding-left: 8px;
       margin: 18px 0 10px;
     }
     .grammar-box {
-      background: #F8FAFC;
-      border: 1px solid #CBD5E1;
+      background: #F6F4EF;
+      border: 1px solid #D4CDC0;
       border-radius: 8px;
       padding: 10px 14px;
       margin-bottom: 14px;
@@ -82,8 +82,8 @@ export function openPrintableWorksheet({ student, band, unit, cards, exercises, 
     .formula-line { margin: 4px 0; font-size: 13px; }
     .formula-tag {
       display: inline-block;
-      background: #E0E7FF;
-      color: #3730A3;
+      background: #E2F2EC;
+      color: #185E4E;
       font-weight: 700;
       padding: 1px 7px;
       border-radius: 5px;
