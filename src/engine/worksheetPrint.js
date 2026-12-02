@@ -130,7 +130,7 @@ export function openPrintableWorksheet({ student, band, unit, cards, exercises, 
 </head>
 <body>
   <div class="no-print">
-    <div><strong>🖨️ Çalışma Kağıdı Hazır!</strong> (Sayfa 1: Öğrenci Kağıdı · Sayfa 2: Öğretmen Cevap Anahtarı)</div>
+    <div><strong>🖨️ Çalışma Kağıdı Hazır!</strong> (Sayfa 1: Alıştırma Kağıdı · Sayfa 2: Cevap Anahtarı)</div>
     <button class="print-btn" onclick="window.print()">🖨️ Yazdır / PDF Kaydet</button>
   </div>
 
@@ -223,7 +223,7 @@ export function openPrintableWorksheet({ student, band, unit, cards, exercises, 
   }
 
   <section class="answer-page">
-    <h2>👩‍🏫 Öğretmen Cevap Anahtarı (Sayfa 2)</h2>
+    <h2>✅ Cevap Anahtarı (Sayfa 2)</h2>
     <p><strong>1. Kelime Eşleştirme:</strong><br/>
       ${vocabSample
         .map((c, i) => {

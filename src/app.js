@@ -28,7 +28,7 @@ const VIEW_META = {
   media: { title: 'Etkileşimli Okuma', sub: 'Readlang tarzı tıklanabilir sözlüklü B1–C1 makaleler ve anlama testleri' },
   sprint: { title: 'Karma Sprint (10 Soru)', sub: 'Interleaving — Cloze, Kelime, Deyim ve Tuzak Avı karışık hızlı tekrar' },
   studio: { title: 'Hata Defteri, Kartlar & Rozetler', sub: 'Otomatik hata analizi, kendi destelerin, rozetler ve tam yedekleme' },
-  teacher: { title: 'Öğretmen Alanı (3–8. Sınıf)', sub: 'İlkokul & ortaokul (A1 → B1) birebir canlı ders stüdyosu' },
+  teacher: { title: '3–8. Sınıf Ders Stüdyosu', sub: 'İlkokul & ortaokul (A1 → B1) etkileşimli öğrenme alanı' },
 };
 
 const state = loadState();
@@ -258,11 +258,11 @@ document.getElementById('closeSidebarBtn').addEventListener('click', closeMobile
 sidebarBackdrop.addEventListener('click', closeMobileSidebar);
 
 function openGlobalSearchModal() {
-  modalTitle.textContent = '🔍 Hızlı Arama — Kelime, Cümle, Kalıp & Öğretmen Üniteleri';
+  modalTitle.textContent = '🔍 Hızlı Arama — Kelime, Cümle, Kalıp & Sınıf Üniteleri';
   modalBody.innerHTML = `
     <input type="search" class="text-input full-width" id="globalSearchInput" placeholder="İngilizce/Türkçe kelime, gramer veya sınıf ünitesi ara (ör. mitigate, inversion, LGS, pharmacy)..." autocomplete="off" />
     <div class="search-result-list mt-12" id="globalSearchResults">
-      <div class="small muted">En az 2 karakter yazarak 527 B1–C1 içerik, 54 MEB Öğretmen ünitesi ve 432 MEB kelimesi içinde anında ara.</div>
+      <div class="small muted">En az 2 karakter yazarak 527 B1–C1 içerik, 54 MEB ünitesi ve 432 sınıf kelimesi içinde anında ara.</div>
     </div>
   `;
   modalOverlay.classList.remove('hidden');

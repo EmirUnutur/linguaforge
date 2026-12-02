@@ -213,17 +213,9 @@ export function renderTeacherView(container, ctx, { rebuild = true } = {}) {
             type="button"
             class="pill-btn ${ui.focusMode ? 'btn-soft' : ''}"
             id="toggleFocusModeBtn"
-            title="Tablette veya derste yan menüyü gizleyip tam genişlikte ders ver"
+            title="Yan menüyü gizleyip tam genişlikte çalış"
           >
-            ${ui.focusMode ? '⤡ Kenar Menüyü Aç' : '⤢ Tam Ekran Ders'}
-          </button>
-          <button
-            type="button"
-            class="pill-btn ${store.studentMode ? 'btn-soft' : ''}"
-            id="toggleStudentModeBtn"
-            title="Ekran paylaşırken öğretmen notlarını ve ipuçlarını gizle"
-          >
-            ${store.studentMode ? '🙈 Öğrenci Ekranı' : '👁 Öğretmen Görünümü'}
+            ${ui.focusMode ? '⤡ Menüyü Aç' : '⤢ Tam Ekran'}
           </button>
           <button type="button" class="ghost-btn btn-sm" id="backToPersonalBtn">← B1–C1 Panel</button>
         </div>
@@ -291,14 +283,14 @@ export function renderTeacherView(container, ctx, { rebuild = true } = {}) {
     <!-- 8 Classroom Tool Tabs -->
     <div class="mode-toolbar">
       <div class="mode-tabs" role="tablist">
-        <button class="mode-tab ${ui.tab === 'plan' ? 'active' : ''}" data-ttab="plan">📋 Ders Planı</button>
+        <button class="mode-tab ${ui.tab === 'plan' ? 'active' : ''}" data-ttab="plan">📖 Konu & Kalıplar</button>
         <button class="mode-tab ${ui.tab === 'vocab' ? 'active' : ''}" data-ttab="vocab">📚 Kelime Öğrenme ${retryCount ? `(${retryCount})` : ''}</button>
         <button class="mode-tab ${ui.tab === 'cards' ? 'active' : ''}" data-ttab="cards">🃏 Kart & Eşleştir</button>
         <button class="mode-tab ${ui.tab === 'builder' ? 'active' : ''}" data-ttab="builder">🧩 Cümle Tahtası</button>
         <button class="mode-tab ${ui.tab === 'quiz' ? 'active' : ''}" data-ttab="quiz">🎲 Kutu Oyunu</button>
         <button class="mode-tab ${ui.tab === 'speaking' ? 'active' : ''}" data-ttab="speaking">💬 Konuşma & Çark</button>
         <button class="mode-tab ${ui.tab === 'board' ? 'active' : ''}" data-ttab="board">🖍️ Beyaz Tahta</button>
-        <button class="mode-tab ${ui.tab === 'report' ? 'active' : ''}" data-ttab="report">📝 Rapor & PDF</button>
+        <button class="mode-tab ${ui.tab === 'report' ? 'active' : ''}" data-ttab="report">📝 Özet & PDF</button>
       </div>
     </div>
 
@@ -372,8 +364,8 @@ function renderCardsTab(band, student) {
         <div class="panel">
           <div class="panel-header">
             <div>
-              <h3 class="panel-title">⚡ Canlı Eşleştirme Oyunu (Wordwall Tarzı)</h3>
-              <span class="small muted">${esc(student.name)} için 6 İngilizce kelimeyi Türkçe anlamlarıyla eşleştir!</span>
+              <h3 class="panel-title">⚡ Eşleştirme Oyunu</h3>
+              <span class="small muted">6 İngilizce kelimeyi Türkçe anlamlarıyla eşleştir!</span>
             </div>
             <button type="button" class="btn btn-secondary btn-sm" id="tRestartMatchBtn">↻ Yeni 6 Çift</button>
           </div>
@@ -416,7 +408,7 @@ function renderCardsTab(band, student) {
         ${subToolbar}
         <div class="panel mb-16">
           <div class="panel-header">
-            <h3 class="panel-title">＋ ${esc(student.name)} İçin Derse Özel Kelime Kartı Ekle</h3>
+            <h3 class="panel-title">＋ Özel Kelime Kartı Ekle</h3>
             <span class="tag-chip accent">Kartlar & Eşleştirme Oyununa Anında Eklenir</span>
           </div>
           <form id="teacherAddCardForm" style="display:flex;flex-direction:column;gap:12px;">
@@ -426,16 +418,15 @@ function renderCardsTab(band, student) {
               <input class="text-input" name="tr" placeholder="Türkçe anlamı (ör. kütüphane)" required style="flex:1 1 160px;" />
             </div>
             <input class="text-input" name="example" placeholder="Örnek İngilizce cümle (opsiyonel)" />
-            <input class="text-input" name="note" placeholder="Öğretmen notu (opsiyonel)" />
-            <button type="submit" class="btn btn-primary">＋ Özel Kartı Öğrenci Destesine Ekle</button>
+            <button type="submit" class="btn btn-primary">＋ Özel Kartı Ekle</button>
           </form>
         </div>
 
         <div class="panel">
-          <h4 style="margin:0 0 12px;">Bu Öğrenciye Özel Eklenen Kartlar (${student.customCards.length})</h4>
+          <h4 style="margin:0 0 12px;">Özel Eklenen Kartlar (${student.customCards.length})</h4>
           ${
             student.customCards.length === 0
-              ? `<div class="small muted">Henüz özel kart eklenmedi. Okul kitabından veya derste geçen kelimelerden ekleyebilirsin.</div>`
+              ? `<div class="small muted">Henüz özel kart eklenmedi. Yeni kelimeler ekleyip kartlarda ve eşleştirme oyununda çalışabilirsin.</div>`
               : `
             <div class="vocab-list-grid">
               ${student.customCards
@@ -509,8 +500,7 @@ function renderCardsTab(band, student) {
             </div>
 
             <div class="card-footer-hint">
-              <span>Cevabı açmak için karta tıkla</span>
-              <span>Cümle içinde de kullandır!</span>
+              <span>Cevabı görmek için karta dokun</span>
             </div>
           </div>
 
@@ -531,16 +521,7 @@ function renderCardsTab(band, student) {
               <div class="grammar-insight" style="text-align:left;">
                 <strong class="small muted">ÖRNEK CÜMLE</strong>
                 <div style="font-family:var(--font-serif);font-size:1.22rem;font-weight:600;margin-top:4px;">“${esc(card.example || card.en)}”</div>
-                ${
-                  !store.studentMode && card.note
-                    ? `<div class="hint-box" style="margin-top:10px;"><strong>👩‍🏫 Öğretmen Notu:</strong> ${esc(card.note)}</div>`
-                    : ''
-                }
               </div>
-            </div>
-
-            <div class="card-footer-hint">
-              <span>Öğrenci doğru bildiyse aşağıdan yıldız ver!</span>
             </div>
           </div>
         </div>
@@ -548,8 +529,8 @@ function renderCardsTab(band, student) {
 
       <div class="teacher-card-actions">
         <button type="button" class="btn btn-secondary" id="tFlipCardBtn">↻ Kartı Çevir</button>
-        <button type="button" class="btn btn-danger-soft" id="tMarkRetryBtn">🔁 Tekrar Sorulacak</button>
-        <button type="button" class="btn btn-success" id="tMarkKnownBtn">✅ Bildi (+1 ⭐)</button>
+        <button type="button" class="btn btn-danger-soft" id="tMarkRetryBtn">🔁 Tekrar Et</button>
+        <button type="button" class="btn btn-success" id="tMarkKnownBtn">✅ Bildim (+1 ⭐)</button>
       </div>
     </div>
   `;
@@ -631,8 +612,6 @@ function renderBuilderTab(band, student) {
             <div class="grammar-insight"><strong>🖍️ Kural:</strong> ${esc(card.tip)}</div>
           </div>
         `
-            : !store.studentMode
-            ? `<div class="small muted mt-12"><strong>👩‍🏫 Öğretmen İpucu:</strong> ${esc(card.tip)}</div>`
             : ''
         }
       </div>
@@ -672,7 +651,7 @@ function renderQuizTab(band, student) {
           <div class="panel">
             <div class="panel-header">
               <div>
-                <h3 class="panel-title">🎲 Gizemli Kutu Oyunu — Öğrenciye Bir Numara Seçtir!</h3>
+                <h3 class="panel-title">🎲 Gizemli Kutu Oyunu — Bir Kutu Seç!</h3>
                 <span class="small muted">Her kutunun arkasında ${esc(band.shortLabel)} seviyesinde bir soru ve sürpriz ⭐ yıldız ödülü saklı.</span>
               </div>
               <button type="button" class="btn btn-secondary btn-sm" id="resetBoxesBtn">↻ Kutuları Yenile</button>
@@ -788,8 +767,8 @@ function renderSpeakingTab(band, student) {
     <section class="panel mb-16 spinner-panel">
       <div class="flex-between">
         <div>
-          <h3 class="panel-title">🎡 Canlı Konuşma Çarkı (${esc(band.shortLabel)})</h3>
-          <span class="small muted">Ders başında ısınmak veya ders sonunda enerjiyi yükseltmek için çevir!</span>
+          <h3 class="panel-title">🎡 Konuşma Çarkı (${esc(band.shortLabel)})</h3>
+          <span class="small muted">Çarkı çevir ve gelen soruyu İngilizce cevapla!</span>
         </div>
         <button type="button" class="btn btn-primary" id="spinPromptBtn" ${ui.spinnerSpinning ? 'disabled' : ''}>
           🎡 Çarkı Çevir!
@@ -800,14 +779,14 @@ function renderSpeakingTab(band, student) {
         ${
           ui.spinnerText
             ? `<div class="spinner-prompt-text">${esc(ui.spinnerText)}</div>`
-            : `<div class="muted small">“🎡 Çarkı Çevir!” butonuna basınca öğrenciye sorulacak eğlenceli bir konuşma görevi gelir.</div>`
+            : `<div class="muted small">Başlamak için “🎡 Çarkı Çevir!” butonuna dokun!</div>`
         }
       </div>
     </section>
 
     <div class="panel-header">
-      <h3 class="panel-title">💬 Birebir Rol Yapma & Diyalog Kartları (${roleplays.length} Senaryo)</h3>
-      <span class="small muted">Öğretmen + Öğrenci karşılıklı canlandırma için hazır senaryolar</span>
+      <h3 class="panel-title">💬 Diyalog & Rol Yapma Kartları (${roleplays.length} Senaryo)</h3>
+      <span class="small muted">Yardımcı kalıpları kullanarak senaryoyu İngilizce canlandır</span>
     </div>
 
     <div class="grid-2">
@@ -824,39 +803,27 @@ function renderSpeakingTab(band, student) {
                 ${unitObj ? `<span class="tag-chip">Ünite ${unitObj.number}</span>` : ''}
               </div>
 
-              <div class="role-split">
-                ${
-                  !store.studentMode
-                    ? `
-                  <div class="role-box teacher-role">
-                    <div class="role-label">👩‍🏫 Öğretmen Rolü</div>
-                    <div class="small">${esc(rp.teacherRole)}</div>
-                  </div>
-                `
-                    : ''
-                }
-                <div class="role-box student-role">
-                  <div class="role-label">🎒 Öğrenci Rolü</div>
-                  <div class="small">${esc(rp.studentRole)}</div>
-                </div>
+              <div class="role-box student-role">
+                <div class="role-label">🎭 Senin Görevin</div>
+                <div class="small">${esc(rp.studentRole)}</div>
               </div>
 
               <div class="mt-12">
-                <div class="small muted" style="font-weight:700;margin-bottom:6px;">💬 Öğrenci İçin Yardımcı Kalıplar:</div>
+                <div class="small muted" style="font-weight:700;margin-bottom:6px;">💬 Yardımcı Kalıplar:</div>
                 <div class="flex-row" style="gap:6px;">
                   ${rp.starters.map((s) => `<span class="collocation-pill" style="background:var(--primary-soft);color:var(--primary);border-color:transparent;">${esc(s)}</span>`).join('')}
                 </div>
               </div>
 
               <div class="mt-12" style="border-top:1px solid var(--border);padding-top:10px;">
-                <div class="small muted" style="font-weight:700;margin-bottom:5px;">Devam Soruları:</div>
+                <div class="small muted" style="font-weight:700;margin-bottom:5px;">Konuşma Soruları:</div>
                 <ul style="margin:0;padding-left:18px;font-size:0.83rem;color:var(--ink-secondary);line-height:1.55;">
                   ${rp.questions.map((q) => `<li>${esc(q)}</li>`).join('')}
                 </ul>
               </div>
 
               <div style="margin-top:12px;text-align:right;">
-                <button type="button" class="btn btn-soft btn-sm" data-add-star="2">🌟 Harika Konuştu (+2 ⭐)</button>
+                <button type="button" class="btn btn-soft btn-sm" data-add-star="2">🌟 Tamamladım (+2 ⭐)</button>
               </div>
             </article>
           `;
@@ -919,9 +886,6 @@ function renderWhiteboardTab(band, student) {
 
       <div class="wb-canvas-wrap">
         <canvas id="teacherWhiteboardCanvas" width="960" height="460"></canvas>
-      </div>
-      <div class="small muted mt-12">
-        💡 Fare, dokunmatik ekran veya tablet kalemiyle doğrudan çizim yapabilir; yukarıdan <strong>Zaman Çizelgesi</strong> veya <strong>Yer Edatları</strong> şablonlarını anında açabilirsin.
       </div>
     </section>
   `;
@@ -1101,12 +1065,12 @@ function renderReportTab(band, student) {
 
       <section class="panel">
         <div class="panel-header">
-          <h3 class="panel-title">📝 Ödev & Öğretmen Notu</h3>
+          <h3 class="panel-title">📝 Ev Ödevi & Ders Notu</h3>
           <span class="small muted">Rapora ve PDF çalışma kağıdına eklenir</span>
         </div>
 
         <div style="margin-bottom:12px;">
-          <div class="small muted" style="font-weight:700;margin-bottom:6px;">Hızlı Ödev Şablonları:</div>
+          <div class="small muted" style="font-weight:700;margin-bottom:6px;">Hızlı Ödev Seçenekleri:</div>
           <div class="flex-row" style="gap:6px;">
             ${quickHomework
               .map(
@@ -1119,11 +1083,11 @@ function renderReportTab(band, student) {
 
         <div style="margin-bottom:12px;">
           <label class="small muted" style="display:block;font-weight:700;margin-bottom:5px;" for="teacherHwInput">Ev Ödevi:</label>
-          <textarea class="textarea-input" id="teacherHwInput" style="min-height:76px;" placeholder="Öğrenciye verilecek kısa ödev...">${esc(student.homeworkText)}</textarea>
+          <textarea class="textarea-input" id="teacherHwInput" style="min-height:76px;" placeholder="Ders sonrası kısa ödev...">${esc(student.homeworkText)}</textarea>
         </div>
 
         <div>
-          <label class="small muted" style="display:block;font-weight:700;margin-bottom:5px;" for="teacherNoteInput">Öğretmen / Veli Geri Bildirimi:</label>
+          <label class="small muted" style="display:block;font-weight:700;margin-bottom:5px;" for="teacherNoteInput">Ders Notu:</label>
           <textarea class="textarea-input" id="teacherNoteInput" style="min-height:76px;" placeholder="Örn: Bugün yön tarifi kalıplarında çok hızlı ilerledi...">${esc(student.teacherNotes)}</textarea>
         </div>
       </section>
@@ -1196,15 +1160,7 @@ function bindTeacherChrome(container, ctx, band, student) {
     ui.focusMode = !ui.focusMode;
     document.body.classList.toggle('teacher-focus-mode', ui.focusMode);
     playSfx('click', state.settings.sound);
-    notify(ui.focusMode ? '⤢ Tam Ekran Ders Modu açıldı.' : '⤡ Kenar menü geri açıldı.');
-    renderTeacherView(container, ctx, { rebuild: false });
-  });
-
-  container.querySelector('#toggleStudentModeBtn')?.addEventListener('click', () => {
-    store.studentMode = !store.studentMode;
-    saveTeacherStore(store);
-    playSfx('click', state.settings.sound);
-    notify(store.studentMode ? '🙈 Öğrenci Ekranı Modu açıldı.' : '👁 Öğretmen Görünümü açıldı.');
+    notify(ui.focusMode ? '⤢ Tam Ekran Modu açıldı.' : '⤡ Kenar menü geri açıldı.');
     renderTeacherView(container, ctx, { rebuild: false });
   });
 
@@ -1848,7 +1804,7 @@ function bindActiveTabEvents(container, ctx, band, student) {
       `✅ Bilinen Kart: ${knownCount} | 🧩 Kurulan Cümle: ${solvedBCount} | 🎲 Çözülen Test: ${solvedExCount}`,
       retryWords.length ? `🔁 Evde Tekrar Edilecekler: ${retryWords.join(', ')}` : '🌟 Tüm çalışılan kelimeler başarıyla pekiştirildi!',
       student.homeworkText ? `📝 Ev Ödevi:\n${student.homeworkText}` : '',
-      student.teacherNotes ? `💬 Öğretmen Notu:\n${student.teacherNotes}` : '',
+      student.teacherNotes ? `💬 Ders Notu:\n${student.teacherNotes}` : '',
     ].filter(Boolean);
 
     const reportText = lines.join('\n');

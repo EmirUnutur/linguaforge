@@ -246,8 +246,8 @@ function renderPresentMode(band, student, store, scoped) {
       ${
         vocabUi.presentLayout === 'spotlight'
           ? `
-        <button type="button" class="pill-btn ${vocabUi.spotlightAskMode ? 'btn-soft' : ''}" id="toggleSpotAskModeBtn" title="Açıkken her yeni kelimede Türkçe anlamı gizli başlar; dokununca açılır">
-          ${vocabUi.spotlightAskMode ? '🎯 Sorarak Göster: Açık' : '🎯 Sorarak Göster (Anlam Gizli)'}
+        <button type="button" class="pill-btn ${vocabUi.spotlightAskMode ? 'btn-soft' : ''}" id="toggleSpotAskModeBtn" title="Açıkken Türkçe anlam gizli başlar; dokununca açılır">
+          ${vocabUi.spotlightAskMode ? '🙈 Anlam Gizli: Açık' : '🙈 Anlamı Gizle'}
         </button>
       `
           : `
@@ -328,7 +328,7 @@ function renderSpotlightDeck(band, student, store, list) {
                    <div class="vocab-meaning-tr">${esc(c.tr)}</div>
                  </div>
                  <span class="small muted">${vocabUi.spotlightAskMode ? 'Gizlemek için dokun' : ''}</span>`
-              : `<div style="font-weight:700;font-size:1rem;">👁 Türkçesini Göster — Öğrenciye sorduktan sonra dokun</div>
+              : `<div style="font-weight:700;font-size:1rem;">👁 Türkçe Anlamını Göster</div>
                  <span class="tag-chip accent">Aç</span>`
           }
         </button>
@@ -340,22 +340,16 @@ function renderSpotlightDeck(band, student, store, list) {
             <div class="vocab-chunk-pill">${esc(c.chunk || c.en)}</div>
           </div>
           <div class="vocab-context-col">
-            <span class="vocab-context-kicker">💬 Bağlamda Örnek Cümle</span>
+            <span class="vocab-context-kicker">💬 Örnek Cümle</span>
             <p class="vocab-spotlight-sentence">“${c.example ? highlightWordInSentence(c.example, c.en) : esc(c.en)}”</p>
           </div>
         </div>
-
-        ${
-          !store.studentMode && c.note
-            ? `<div class="vocab-teacher-hook"><strong>👩‍🏫 Öğretmen Çağrışım İpucu:</strong> ${esc(c.note)}</div>`
-            : ''
-        }
 
         <!-- Tablet Ergonomic Thumb Dock -->
         <div class="vocab-spotlight-dock">
           <button type="button" class="btn btn-secondary" id="vSpotPrevBtn" aria-label="Önceki kelime">← Önceki</button>
           <button type="button" class="btn btn-danger-soft" data-vmark-retry="${esc(c.id)}" data-vspot-advance="1">🔁 Tekrar</button>
-          <button type="button" class="btn btn-success" data-vmark-known="${esc(c.id)}" data-vspot-advance="1">✅ Öğrendi (+1 ⭐)</button>
+          <button type="button" class="btn btn-success" data-vmark-known="${esc(c.id)}" data-vspot-advance="1">✅ Öğrendim (+1 ⭐)</button>
           <button type="button" class="btn btn-primary" id="vSpotNextBtn" aria-label="Sonraki kelime">Sonraki →</button>
         </div>
       </article>
@@ -423,14 +417,13 @@ function renderEditorialGallery(band, student, store, list) {
                     : ''
                 }
                 ${c.chunk && !maskEn ? `<div class="small muted">🧩 Kalıp: <strong>${esc(c.chunk)}</strong></div>` : ''}
-                ${!store.studentMode && c.note ? `<div class="small muted">💡 ${esc(c.note)}</div>` : ''}
               </div>
 
               <div class="flex-between" style="padding-top:10px;border-top:1px solid var(--border);margin-top:auto;">
                 <button type="button" class="pill-btn" data-vgal-spot="${idx}">🖥️ Sahnede Aç</button>
                 <div class="flex-row" style="gap:6px;">
                   <button type="button" class="btn btn-danger-soft btn-sm" data-vmark-retry="${esc(c.id)}">🔁</button>
-                  <button type="button" class="btn btn-success btn-sm" data-vmark-known="${esc(c.id)}">✅ Öğrendi (+1 ⭐)</button>
+                  <button type="button" class="btn btn-success btn-sm" data-vmark-known="${esc(c.id)}">✅ Öğrendim (+1 ⭐)</button>
                 </div>
               </div>
             </article>
@@ -610,7 +603,6 @@ function renderClozeMode(band, student) {
             </div>
             <div class="grammar-insight">
               <div>${highlightWordInSentence(card.example, card.en)}</div>
-              ${card.note ? `<div class="small muted" style="margin-top:4px;">💡 ${esc(card.note)}</div>` : ''}
             </div>
           </div>
         `
@@ -703,7 +695,7 @@ function renderAddCustomVocabMode(band, student) {
     <div class="study-stage">
       <div class="panel mb-16">
         <div class="panel-header">
-          <h3 class="panel-title">＋ ${esc(student.name)} İçin Derse Özel Kelime Ekle</h3>
+          <h3 class="panel-title">＋ Özel Kelime Ekle</h3>
           <span class="tag-chip accent">Sahne Sunumu & Tüm Oyunlara Anında Eklenir</span>
         </div>
         <form id="vocabStudioAddForm" style="display:flex;flex-direction:column;gap:12px;">
@@ -717,17 +709,16 @@ function renderAddCustomVocabMode(band, student) {
             <input class="text-input" name="syllables" placeholder="Heceleme (ör. dic-tion-ar-y)" style="flex:1 1 140px;" />
             <input class="text-input" name="chunk" placeholder="Kalıp (ör. look up in a dictionary)" style="flex:1 1 180px;" />
           </div>
-          <input class="text-input" name="example" placeholder="Örnek İngilizce cümle (Bağlamda Kelime modunda kullanılır)" />
-          <input class="text-input" name="note" placeholder="Öğretmen çağrışım / hafıza notu (opsiyonel)" />
-          <button type="submit" class="btn btn-primary">＋ Kelimeyi Stüdyoya Ekle</button>
+          <input class="text-input" name="example" placeholder="Örnek İngilizce cümle (opsiyonel)" />
+          <button type="submit" class="btn btn-primary">＋ Kelimeyi Ekle</button>
         </form>
       </div>
 
       <div class="panel">
-        <h4 style="margin:0 0 12px;">Bu Öğrenciye Özel Eklenen Kelimeler (${student.customCards.length})</h4>
+        <h4 style="margin:0 0 12px;">Eklenen Özel Kelimeler (${student.customCards.length})</h4>
         ${
           student.customCards.length === 0
-            ? `<div class="small muted">Henüz özel kelime eklenmedi. Okul kitabından veya ödev metninden kelimeler ekleyebilirsin.</div>`
+            ? `<div class="small muted">Henüz özel kelime eklenmedi. Yeni kelimeler ekleyip tüm modlarda çalışabilirsin.</div>`
             : `
           <div class="vocab-list-grid">
             ${student.customCards

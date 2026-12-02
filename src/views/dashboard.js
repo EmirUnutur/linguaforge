@@ -102,16 +102,16 @@ export function renderDashboard(container, ctx) {
       </div>
     </section>
 
-    <!-- Teacher Area Entry Banner (1-on-1 Primary & Middle School Studio) -->
+    <!-- 3–8. Grade Interactive Lesson Studio Entry Banner -->
     <section class="teacher-entry-banner mb-16">
       <div class="teacher-entry-info">
         <div class="flex-row" style="margin-bottom:6px;">
-          <span class="tag-chip accent">👩‍🏫 Öğretmen Alanı · A1 → B1</span>
-          <span class="small muted">${tTotals.grades} Sınıf · ${tTotals.units} MEB Ünitesi · ${tTotals.flashcards} Hedef Kelime · ${tTotals.exercises} Kutu/Test</span>
+          <span class="tag-chip accent">🏫 3–8. Sınıf Ders Stüdyosu · A1 → B1</span>
+          <span class="small muted">${tTotals.grades} Sınıf · ${tTotals.units} Ünite · ${tTotals.flashcards} Hedef Kelime · ${tTotals.exercises} Kutu/Test</span>
         </div>
-        <h3 style="margin:0 0 5px;font-size:1.15rem;font-weight:800;">İlkokul & Ortaokul Birebir Ders Stüdyosu (3–8. Sınıf · MEB)</h3>
+        <h3 style="margin:0 0 5px;font-size:1.15rem;font-weight:800;">İlkokul & Ortaokul Etkileşimli Ders Stüdyosu (3–8. Sınıf)</h3>
         <p class="small muted" style="margin:0;">
-          Kişisel B1–C1 çalışmandan tamamen bağımsız! MEB müfredatına uyumlu detaylı konu anlatımları, 5 modlu Kelime Öğrenme Stüdyosu, çoklu öğrenci profilleri, Beyaz Tahta, Kutu Oyunu, PDF çalışma kağıdı ve WhatsApp raporu.
+          Tamamen öğrenci odaklı sade ders ekranı: Görsel gramer kalıpları, tablet dostu Sahne Sunumu ile Kelime Öğrenme Stüdyosu, Cümle Tahtası, Kutu Oyunu, Konuşma Çarkı, Beyaz Tahta ve PDF çalışma kağıdı.
         </p>
       </div>
       <div class="teacher-entry-actions">
@@ -123,7 +123,7 @@ export function renderDashboard(container, ctx) {
           <button type="button" class="pill-btn" data-open-teacher="grade-7">🪐 7. Sınıf</button>
           <button type="button" class="pill-btn" data-open-teacher="grade-8">🎯 8. Sınıf (LGS)</button>
         </div>
-        <button type="button" class="btn btn-primary" data-open-teacher="">👩‍🏫 Öğretmen Alanına Geç →</button>
+        <button type="button" class="btn btn-primary" data-open-teacher="">🏫 Ders Stüdyosuna Geç →</button>
       </div>
     </section>
 
