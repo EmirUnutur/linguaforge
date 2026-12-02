@@ -10,11 +10,13 @@ import { CLOZE_DATA } from '../data/cloze.js';
 import { EXPRESSIONS_DATA, ERROR_SPOTTING_DATA } from '../data/expressions.js';
 import { READINGS_DATA } from '../data/readings.js';
 import { TEACHER_BANDS, getTeacherTotals } from '../data/teacherCurriculum.js';
+import { getGrammarTotals } from '../data/grammarData.js';
 import { esc } from '../engine/ui.js';
 
 export function renderDashboard(container, ctx) {
   const { state, allSentences, allVocab, navigate, openTeacher } = ctx;
   const tTotals = getTeacherTotals();
+  const gTotals = getGrammarTotals();
   const todayXp = getTodayXp(state);
   const goalPct = Math.min(100, Math.round((todayXp / state.dailyGoal) * 100));
   const rank = getRankInfo(state.xp);
@@ -63,7 +65,10 @@ export function renderDashboard(container, ctx) {
           </div>
           <h2 style="font-family:var(--font-serif);font-size:1.45rem;margin:0;line-height:1.2;">Sınıfını seç, konuya hemen başla.</h2>
         </div>
-        <button type="button" class="btn btn-primary btn-sm" data-open-teacher="">Ders Stüdyosunu Aç →</button>
+        <div class="flex-row" style="gap:8px;">
+          <button type="button" class="btn btn-soft btn-sm" data-go="grammar">📐 Dilbilgisi (${gTotals.topics} Konu)</button>
+          <button type="button" class="btn btn-primary btn-sm" data-open-teacher="">Ders Stüdyosunu Aç →</button>
+        </div>
       </div>
 
       <div class="grade-portal-grid">
@@ -243,6 +248,15 @@ export function renderDashboard(container, ctx) {
         <h3 class="panel-title">B1–C1 Çalışma Alanları</h3>
       </div>
       <div class="grid-3">
+        <button type="button" class="module-card" data-go="grammar">
+          <div class="module-card-top">
+            <div class="module-icon">📐</div>
+            <span class="tag-chip accent">${gTotals.topics} Konu · ${gTotals.exercises + gTotals.transforms} Alıştırma</span>
+          </div>
+          <div class="module-title">Dilbilgisi Stüdyosu (A1–B1)</div>
+          <div class="module-desc">Tüm zamanlar, kipler ve cümle yapıları: detaylı anlatımlar, çekim tabloları, testler ve dönüşüm alıştırmaları.</div>
+        </button>
+
         <button type="button" class="module-card" data-go="sentences">
           <div class="module-card-top">
             <div class="module-icon">⇄</div>

@@ -1,11 +1,14 @@
 /**
- * 3–8. Sınıf Ders Stüdyosu — Bölüm 1: 📖 Konu & Kalıplar (İnteraktif Konu Anlatım Slaytı)
+ * 3–8. Sınıf Ders Stüdyosu — Bölüm 1: 📖 Konu & Kalıplar (Detaylı İnteraktif Konu Anlatım Slaytı)
  * Tamamen öğrenci odaklı, tablete özel çok slaytlı sunum destesi:
- *   - Slayt 1: 🎯 Ünite Kapağı & Kalıp Haritası
- *   - Slayt 2..N: 📐 Her Gramer Kalıbı için Ayrı Tam Ekran Slayt (Renkli Yapı Blokları + Büyük Örnek + Dokun-Aç Türkçe + Ek Örnekler)
- *   - Slayt N+1: ⚠️ Doğru mu, Yanlış mı? (Etkileşimli ❌ → ✅ Düzeltme Kartları)
- *   - Slayt N+2: 📚 Ünite Kelime Vitrini (Dokununca Kelime Sahnesine Geçiş)
- *   - Slayt N+3: ⚡ Mini Kontrol (2 Hızlı Pekiştirme Sorusu + Yıldız Ödülü)
+ *   - Slayt 1: 🎯 Ünite Kapağı, Konu Özeti & Kalıp Haritası
+ *   - Slayt 2: 📘 Temel Kurallar (4 görsel kural kartı)
+ *   - Slayt 3: 📊 Çekim & Karşılaştırma Tablosu
+ *   - Slayt 4..6: 📐 Her Gramer Kalıbı için Ayrı Tam Ekran Slayt (Renkli Yapı Blokları + Kural Notu + Büyük Örnek + Dokun-Aç Türkçe + Ek Örnekler)
+ *   - Slayt 7: 💬 Örnek Diyalog (4 satırlı gerçek hayat diyaloğu + dokun-aç Türkçe)
+ *   - Slayt 8: ⚠️ Doğru mu, Yanlış mı? (3 etkileşimli ❌ → ✅ Düzeltme Kartı)
+ *   - Slayt 9: 📚 Ünite Kelime Vitrini (16 hedef kelime — dokununca Kelime Sahnesine Geçiş)
+ *   - Slayt 10: ⚡ Mini Kontrol (2 Hızlı Pekiştirme Sorusu + Yıldız Ödülü)
  * + Tek dokunuşla 📄 Tek Sayfa Özet görünümüne geçiş + Yatay dokunmatik kaydırma (swipe).
  * Not: Seslendirme (TTS) içermez.
  */
@@ -21,7 +24,7 @@ const planUi = {
   revealedTrSlides: new Set(),
   hideMistakeFix: true,
   revealedMistakes: new Set(),
-  miniAnswers: {}, // `${unitId}-${exId}` -> picked option
+  miniAnswers: {},
 };
 
 export function resetPlanSlidesForUnit(unitId) {
@@ -33,10 +36,6 @@ export function resetPlanSlidesForUnit(unitId) {
   }
 }
 
-/**
- * Splits a grammar pattern string like "This is + a / an + tekil eşya" or
- * "What is your name? → My name is ..." into visual syntax blocks & operators.
- */
 function renderSyntaxBlocks(pattern = '') {
   const tokens = pattern
     .split(/(\s*\+\s*|\s*→\s*|\s*·\s*|\s+\/\s+)/)
@@ -60,16 +59,27 @@ function renderSyntaxBlocks(pattern = '') {
   `;
 }
 
-function buildSlidesForUnit(activeUnit, unitCards, unitBuilders, unitExercises) {
-  const slides = [];
-  const formulas = activeUnit.grammarBoard?.formulas || [];
-  const mistakes = activeUnit.teachingGuide?.commonMistakes || [];
+function getAllUnitMistakes(activeUnit) {
+  const base = activeUnit.teachingGuide?.commonMistakes || [];
+  const extra = activeUnit.lessonDetail?.extraMistake;
+  return extra ? [...base, extra] : base;
+}
 
-  slides.push({
-    key: 'cover',
-    shortLabel: '🎯 Kapak',
-    type: 'cover',
-  });
+function buildSlidesForUnit(activeUnit, unitCards, unitExercises) {
+  const slides = [];
+  const detail = activeUnit.lessonDetail || null;
+  const formulas = activeUnit.grammarBoard?.formulas || [];
+  const mistakes = getAllUnitMistakes(activeUnit);
+
+  slides.push({ key: 'cover', shortLabel: '🎯 Kapak', type: 'cover' });
+
+  if (detail?.rules?.length) {
+    slides.push({ key: 'rules', shortLabel: '📘 Kurallar', type: 'rules', rules: detail.rules });
+  }
+
+  if (detail?.table?.rows?.length) {
+    slides.push({ key: 'table', shortLabel: '📊 Tablo', type: 'table', table: detail.table });
+  }
 
   formulas.forEach((f, i) => {
     slides.push({
@@ -78,34 +88,25 @@ function buildSlidesForUnit(activeUnit, unitCards, unitBuilders, unitExercises) 
       type: 'formula',
       formulaIndex: i,
       formula: f,
+      formulaNote: detail?.formulaNotes?.[i] || '',
       totalFormulas: formulas.length,
     });
   });
 
+  if (detail?.dialogue?.lines?.length) {
+    slides.push({ key: 'dialogue', shortLabel: '💬 Diyalog', type: 'dialogue', dialogue: detail.dialogue });
+  }
+
   if (mistakes.length) {
-    slides.push({
-      key: 'mistakes',
-      shortLabel: '⚠️ Doğru / Yanlış',
-      type: 'mistakes',
-      mistakes,
-    });
+    slides.push({ key: 'mistakes', shortLabel: '⚠️ Doğru/Yanlış', type: 'mistakes', mistakes });
   }
 
   if (unitCards.length) {
-    slides.push({
-      key: 'vocab',
-      shortLabel: `📚 Kelimeler (${unitCards.length})`,
-      type: 'vocab',
-    });
+    slides.push({ key: 'vocab', shortLabel: `📚 Kelimeler (${unitCards.length})`, type: 'vocab' });
   }
 
   if (unitExercises.length) {
-    slides.push({
-      key: 'check',
-      shortLabel: '⚡ Mini Kontrol',
-      type: 'check',
-      questions: unitExercises.slice(0, 2),
-    });
+    slides.push({ key: 'check', shortLabel: '⚡ Kontrol', type: 'check', questions: unitExercises.slice(0, 2) });
   }
 
   return slides;
@@ -120,10 +121,9 @@ export function renderPlanTab({ band, student, activePlanUnitId, getAllCardsForB
   const unitBuilders = band.builders.filter((b) => b.unitId === activeUnit.id);
   const unitExercises = band.exercises.filter((e) => e.unitId === activeUnit.id);
 
-  const slides = buildSlidesForUnit(activeUnit, unitCards, unitBuilders, unitExercises);
+  const slides = buildSlidesForUnit(activeUnit, unitCards, unitExercises);
   if (planUi.slideIdx >= slides.length) planUi.slideIdx = 0;
 
-  // Horizontal Unit Ribbon (Full-width, replaces bulky vertical sidebar)
   const unitRibbon = `
     <div class="unit-ribbon" role="tablist" aria-label="${esc(band.shortLabel)} üniteleri">
       ${band.units
@@ -148,7 +148,6 @@ export function renderPlanTab({ band, student, activePlanUnitId, getAllCardsForB
     </div>
   `;
 
-  // Compact Mode Bar (Konu Slaytı vs Tek Sayfa Özet)
   const modeStrip = `
     <div class="lesson-substrip">
       <div class="flex-row" style="gap:8px;">
@@ -166,7 +165,8 @@ export function renderPlanTab({ band, student, activePlanUnitId, getAllCardsForB
       </div>
 
       <div class="flex-row" style="gap:6px;">
-        <button type="button" class="pill-btn" data-launch-unit="${esc(activeUnit.id)}" data-target-tab="vocab">📚 Kelimeler →</button>
+        <button type="button" class="pill-btn" data-launch-unit="${esc(activeUnit.id)}" data-target-tab="grammar">📐 Dilbilgisi</button>
+        <button type="button" class="pill-btn" data-launch-unit="${esc(activeUnit.id)}" data-target-tab="vocab">📚 Kelimeler (${unitCards.length})</button>
         <button type="button" class="pill-btn" id="printUnitWorksheetBtn">🖨️ PDF</button>
       </div>
     </div>
@@ -185,12 +185,12 @@ export function renderPlanTab({ band, student, activePlanUnitId, getAllCardsForB
     unitCards,
     unitBuilders,
     unitExercises,
+    slides,
   });
 
   return `
     ${modeStrip}
     <div class="lesson-deck-stage">
-      <!-- Slide Stepper Breadcrumbs -->
       <div class="slide-stepper" role="tablist" aria-label="Konu slaytları">
         ${slides
           .map(
@@ -207,7 +207,6 @@ export function renderPlanTab({ band, student, activePlanUnitId, getAllCardsForB
           .join('')}
       </div>
 
-      <!-- Active Presentation Slide -->
       <article class="lesson-slide-card slide-kind-${curSlide.type}" id="lessonSlideCard">
         <div class="slide-topbar">
           <div class="flex-row" style="gap:6px;">
@@ -221,7 +220,6 @@ export function renderPlanTab({ band, student, activePlanUnitId, getAllCardsForB
           ${slideHtml}
         </div>
 
-        <!-- Bottom Thumb-Ergonomic Slide Navigation -->
         <div class="slide-nav-dock">
           <button
             type="button"
@@ -233,9 +231,7 @@ export function renderPlanTab({ band, student, activePlanUnitId, getAllCardsForB
           </button>
 
           <div class="slide-dots" aria-hidden="true">
-            ${slides
-              .map((_, i) => `<span class="slide-dot ${i === planUi.slideIdx ? 'active' : ''}"></span>`)
-              .join('')}
+            ${slides.map((_, i) => `<span class="slide-dot ${i === planUi.slideIdx ? 'active' : ''}"></span>`).join('')}
           </div>
 
           ${
@@ -249,12 +245,13 @@ export function renderPlanTab({ band, student, activePlanUnitId, getAllCardsForB
   `;
 }
 
-function renderSlideBody({ slide, band, activeUnit, student, unitCards, unitBuilders, unitExercises }) {
+function renderSlideBody({ slide, band, activeUnit, student, unitCards, unitBuilders, unitExercises, slides }) {
+  const detail = activeUnit.lessonDetail || null;
   const formulas = activeUnit.grammarBoard?.formulas || [];
-  const mistakes = activeUnit.teachingGuide?.commonMistakes || [];
+  const mistakes = getAllUnitMistakes(activeUnit);
 
   if (slide.type === 'cover') {
-    const cleanBoardTitle = (activeUnit.grammarBoard?.title || '').replace(/^Tahta Özeti:\s*/i, '');
+    const firstFormulaSlideIdx = slides.findIndex((s) => s.type === 'formula');
     return `
       <div class="slide-cover-layout">
         <div class="slide-cover-hero">
@@ -263,17 +260,17 @@ function renderSlideBody({ slide, band, activeUnit, student, unitCards, unitBuil
             <div class="slide-kicker">${esc(band.shortLabel)} · ÜNİTE ${activeUnit.number}</div>
             <h2 class="slide-cover-en">${esc(activeUnit.title)}</h2>
             <div class="slide-cover-tr">${esc(activeUnit.trTitle)}</div>
-            ${cleanBoardTitle ? `<div class="slide-cover-sub">🖍️ ${esc(cleanBoardTitle)}</div>` : ''}
+            ${detail?.conceptIntro ? `<p class="slide-cover-intro">${esc(detail.conceptIntro)}</p>` : ''}
           </div>
         </div>
 
         <div class="slide-cover-roadmap">
-          <div class="slide-kicker" style="margin-bottom:8px;">BU ÜNİTEDE ÖĞRENECEĞİMİZ KALIPLAR</div>
+          <div class="slide-kicker" style="margin-bottom:6px;">BU ÜNİTENİN ANA KALIPLARI</div>
           <div class="cover-pattern-list">
             ${formulas
               .map(
                 (f, i) => `
-              <button type="button" class="cover-pattern-item" data-plan-slide="${i + 1}">
+              <button type="button" class="cover-pattern-item" data-plan-slide="${firstFormulaSlideIdx >= 0 ? firstFormulaSlideIdx + i : i + 1}">
                 <span class="cover-pattern-num">${i + 1}</span>
                 <div class="cover-pattern-text">
                   <div class="cover-pattern-formula">${esc(f.pattern)}</div>
@@ -288,10 +285,66 @@ function renderSlideBody({ slide, band, activeUnit, student, unitCards, unitBuil
         </div>
 
         <div class="slide-cover-stats">
+          ${detail?.rules?.length ? `<span class="tag-chip accent">📘 ${detail.rules.length} Temel Kural</span>` : ''}
           <span class="tag-chip accent">📐 ${formulas.length} Ana Kalıp</span>
           <span class="tag-chip">📚 ${unitCards.length} Hedef Kelime</span>
           ${mistakes.length ? `<span class="tag-chip">⚠️ ${mistakes.length} Altın Kural</span>` : ''}
-          ${unitExercises.length ? `<span class="tag-chip">⚡ ${Math.min(2, unitExercises.length)} Mini Kontrol</span>` : ''}
+          ${unitExercises.length ? `<span class="tag-chip">⚡ Mini Kontrol</span>` : ''}
+        </div>
+      </div>
+    `;
+  }
+
+  if (slide.type === 'rules') {
+    return `
+      <div class="slide-rules-layout">
+        <div style="margin-bottom:10px;">
+          <div class="slide-kicker">📘 KONUNUN TEMEL KURALLARI</div>
+          <h3 style="font-family:var(--font-serif);font-size:1.38rem;margin:2px 0 0;">Adım Adım ${esc(activeUnit.trTitle)}</h3>
+        </div>
+        <div class="rule-cards-grid">
+          ${slide.rules
+            .map(
+              (r, i) => `
+            <div class="rule-card-item">
+              <div class="rule-card-head">
+                <span class="cover-pattern-num">${i + 1}</span>
+                <strong>${esc(r.title)}</strong>
+              </div>
+              <p class="small" style="margin:5px 0 7px;color:var(--ink-secondary);line-height:1.5;">${esc(r.desc)}</p>
+              <div class="rule-sample-pill">${esc(r.sample)}</div>
+            </div>
+          `
+            )
+            .join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  if (slide.type === 'table') {
+    const tbl = slide.table;
+    return `
+      <div class="slide-table-layout">
+        <div style="margin-bottom:12px;">
+          <div class="slide-kicker">📊 GÖRSEL ÖZET TABLOSU</div>
+          <h3 style="font-family:var(--font-serif);font-size:1.38rem;margin:2px 0 0;">${esc(tbl.title)}</h3>
+        </div>
+        <div class="grammar-table-wrap">
+          <table class="grammar-data-table">
+            <thead>
+              <tr>${tbl.headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr>
+            </thead>
+            <tbody>
+              ${tbl.rows
+                .map(
+                  (row) => `
+                <tr>${row.map((cell, ci) => `<td class="${ci === 0 ? 'col-lead' : ''}">${esc(cell)}</td>`).join('')}</tr>
+              `
+                )
+                .join('')}
+            </tbody>
+          </table>
         </div>
       </div>
     `;
@@ -302,22 +355,25 @@ function renderSlideBody({ slide, band, activeUnit, student, unitCards, unitBuil
     const revealKey = `${activeUnit.id}-${slide.key}`;
     const showTr = !planUi.hideTr || planUi.revealedTrSlides.has(revealKey);
 
-    // Pick up to 2 related example builders/sentences for rich context
-    const relatedBuilders = unitBuilders.slice(slide.formulaIndex % Math.max(1, unitBuilders.length), (slide.formulaIndex % Math.max(1, unitBuilders.length)) + 2);
+    const relatedBuilders = unitBuilders.slice(
+      slide.formulaIndex % Math.max(1, unitBuilders.length),
+      (slide.formulaIndex % Math.max(1, unitBuilders.length)) + 2
+    );
     const extraExamples = relatedBuilders.length
       ? relatedBuilders.map((b) => ({ en: b.en, tr: b.tr, emoji: '💬' }))
       : unitCards.slice(slide.formulaIndex * 2, slide.formulaIndex * 2 + 2).map((c) => ({ en: c.example || c.en, tr: c.tr, emoji: c.emoji }));
 
     return `
       <div class="slide-formula-layout">
-        <div class="slide-kicker">KALIP ${slide.formulaIndex + 1} / ${slide.totalFormulas}</div>
+        <div class="flex-between">
+          <div class="slide-kicker">KALIP ${slide.formulaIndex + 1} / ${slide.totalFormulas}</div>
+          ${slide.formulaNote ? `<span class="formula-note-chip">💡 ${esc(slide.formulaNote)}</span>` : ''}
+        </div>
 
-        <!-- Visual Color-Coded Grammar Blocks -->
         ${renderSyntaxBlocks(f.pattern)}
 
-        <!-- Giant Hero Example Sentence -->
         <div class="slide-hero-example">
-          <div class="slide-kicker" style="color:var(--primary);margin-bottom:6px;">ÖRNEK CÜMLE</div>
+          <div class="slide-kicker" style="color:var(--primary);margin-bottom:2px;">ÖRNEK CÜMLE</div>
           <p class="slide-example-en">“${esc(f.example)}”</p>
 
           ${
@@ -335,12 +391,11 @@ function renderSlideBody({ slide, band, activeUnit, student, unitCards, unitBuil
           }
         </div>
 
-        <!-- Related Live Examples from the Same Unit -->
         ${
           extraExamples.length
             ? `
           <div class="slide-extra-strip">
-            <div class="slide-kicker" style="margin-bottom:8px;">BENZER ÖRNEKLER</div>
+            <div class="slide-kicker" style="margin-bottom:6px;">BENZER ÖRNEKLER</div>
             <div class="slide-extra-grid">
               ${extraExamples
                 .map((ex, ei) => {
@@ -365,13 +420,47 @@ function renderSlideBody({ slide, band, activeUnit, student, unitCards, unitBuil
     `;
   }
 
+  if (slide.type === 'dialogue') {
+    const dlg = slide.dialogue;
+    return `
+      <div class="slide-dialogue-layout">
+        <div class="flex-between" style="margin-bottom:10px;">
+          <div>
+            <div class="slide-kicker">💬 GERÇEK HAYATTAN ÖRNEK DİYALOG</div>
+            <h3 style="font-family:var(--font-serif);font-size:1.35rem;margin:2px 0 0;">${esc(dlg.title)}</h3>
+          </div>
+          <span class="small muted">${planUi.hideTr ? 'Çeviri için satıra dokun' : 'Karşılıklı oku'}</span>
+        </div>
+
+        <div class="dialogue-chat-list">
+          ${dlg.lines
+            .map((line, i) => {
+              const dKey = `${activeUnit.id}-dlg-${i}`;
+              const showTr = !planUi.hideTr || planUi.revealedTrSlides.has(dKey);
+              const isAlt = i % 2 === 1;
+              return `
+                <button type="button" class="dialogue-bubble ${isAlt ? 'alt' : ''}" data-plan-reveal-tr="${esc(dKey)}">
+                  <div class="dialogue-speaker">${esc(line.speaker)}</div>
+                  <div class="dialogue-en">${esc(line.en)}</div>
+                  <div class="dialogue-tr ${showTr ? '' : 'masked'}">
+                    ${showTr ? `🇹🇷 ${esc(line.tr)}` : '👁 Türkçe çeviriyi göster'}
+                  </div>
+                </button>
+              `;
+            })
+            .join('')}
+        </div>
+      </div>
+    `;
+  }
+
   if (slide.type === 'mistakes') {
     return `
       <div class="slide-mistakes-layout">
-        <div class="flex-between" style="margin-bottom:14px;">
+        <div class="flex-between" style="margin-bottom:10px;">
           <div>
-            <div class="slide-kicker">⚠️ ALTIN KURALLAR</div>
-            <h3 style="font-family:var(--font-serif);font-size:1.45rem;margin:2px 0 0;">Doğru mu, Yanlış mı?</h3>
+            <div class="slide-kicker">⚠️ ALTIN KURALLAR (${slide.mistakes.length})</div>
+            <h3 style="font-family:var(--font-serif);font-size:1.35rem;margin:2px 0 0;">Doğru mu, Yanlış mı?</h3>
           </div>
           <button type="button" class="pill-btn ${planUi.hideMistakeFix ? 'btn-soft' : ''}" id="toggleMistakeQuizBtn">
             ${planUi.hideMistakeFix ? '🎯 Önce Tahmin Et: Açık' : '👁 Tüm Doğrular Açık'}
@@ -396,13 +485,13 @@ function renderSlideBody({ slide, band, activeUnit, student, unitCards, unitBuil
                     <div class="slide-mistake-col good">
                       <span class="slide-mistake-tag good">✅ DOĞRUSU</span>
                       <div class="slide-mistake-sent">${esc(m.right)}</div>
-                      <div class="small muted" style="margin-top:6px;">${esc(m.why)}</div>
+                      <div class="small muted" style="margin-top:4px;">${esc(m.why)}</div>
                     </div>
                   `
                       : `
                     <button type="button" class="slide-mistake-col reveal-btn" data-reveal-mistake="${esc(mKey)}">
                       <span class="slide-mistake-tag">💡 NASIL DÜZELTİRİZ?</span>
-                      <div style="font-weight:700;font-size:0.95rem;margin-top:4px;">Doğrusunu görmek için dokun →</div>
+                      <div style="font-weight:700;font-size:0.9rem;margin-top:3px;">Doğrusunu görmek için dokun →</div>
                     </button>
                   `
                   }
@@ -418,15 +507,15 @@ function renderSlideBody({ slide, band, activeUnit, student, unitCards, unitBuil
   if (slide.type === 'vocab') {
     return `
       <div class="slide-vocab-layout">
-        <div class="flex-between" style="margin-bottom:12px;">
+        <div class="flex-between" style="margin-bottom:10px;">
           <div>
             <div class="slide-kicker">📚 ÜNİTE SÖZLÜĞÜ</div>
-            <h3 style="font-family:var(--font-serif);font-size:1.35rem;margin:2px 0 0;">Hedef Kelimeler (${unitCards.length})</h3>
+            <h3 style="font-family:var(--font-serif);font-size:1.3rem;margin:2px 0 0;">Hedef Kelimeler (${unitCards.length})</h3>
           </div>
           <span class="small muted">Büyük slayt için bir kelimeye dokun</span>
         </div>
 
-        <div class="plan-vocab-grid">
+        <div class="plan-vocab-grid slide-vocab-scroll">
           ${unitCards
             .map((c) => {
               const isKnown = student.knownCardIds.includes(c.id);
@@ -452,7 +541,7 @@ function renderSlideBody({ slide, band, activeUnit, student, unitCards, unitBuil
                       </div>
                     </div>
                   </div>
-                  ${c.example ? `<p class="vocab-example-line" style="margin-top:6px;">“${highlightWordInSentence(c.example, c.en)}”</p>` : ''}
+                  ${c.example ? `<p class="vocab-example-line" style="margin-top:4px;">“${highlightWordInSentence(c.example, c.en)}”</p>` : ''}
                 </button>
               `;
             })
@@ -462,12 +551,11 @@ function renderSlideBody({ slide, band, activeUnit, student, unitCards, unitBuil
     `;
   }
 
-  // Mini Check Slide (2 interactive questions + next-step practice dock)
   return `
     <div class="slide-check-layout">
-      <div style="margin-bottom:14px;">
+      <div style="margin-bottom:12px;">
         <div class="slide-kicker">⚡ HIZLI PEKİŞTİRME</div>
-        <h3 style="font-family:var(--font-serif);font-size:1.4rem;margin:2px 0 0;">Konuyu Kavradık mı? (+1 ⭐)</h3>
+        <h3 style="font-family:var(--font-serif);font-size:1.35rem;margin:2px 0 0;">Konuyu Kavradık mı? (+1 ⭐)</h3>
       </div>
 
       <div class="slide-check-list">
@@ -520,9 +608,9 @@ function renderSlideBody({ slide, band, activeUnit, student, unitCards, unitBuil
       <div class="slide-next-launch">
         <span class="small muted" style="font-weight:700;">Şimdi Pratiğe Geç:</span>
         <div class="flex-row" style="gap:8px;">
-          <button type="button" class="btn btn-primary btn-sm" data-launch-unit="${esc(activeUnit.id)}" data-target-tab="vocab">📚 Kelime Sunumu</button>
-          <button type="button" class="btn btn-soft btn-sm" data-launch-unit="${esc(activeUnit.id)}" data-target-tab="practice">🎲 Kutu & Cümle</button>
-          <button type="button" class="btn btn-secondary btn-sm" data-launch-unit="${esc(activeUnit.id)}" data-target-tab="speaking">💬 Konuşma</button>
+          <button type="button" class="btn btn-primary btn-sm" data-launch-unit="${esc(activeUnit.id)}" data-target-tab="vocab">📚 Kelimeler (${unitCards.length})</button>
+          <button type="button" class="btn btn-soft btn-sm" data-launch-unit="${esc(activeUnit.id)}" data-target-tab="grammar">📐 Dilbilgisi</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-launch-unit="${esc(activeUnit.id)}" data-target-tab="practice">🎲 Oyunlar</button>
         </div>
       </div>
     </div>
@@ -530,7 +618,9 @@ function renderSlideBody({ slide, band, activeUnit, student, unitCards, unitBuil
 }
 
 function renderSinglePageOverview(band, activeUnit, student, unitCards) {
-  const mistakes = activeUnit.teachingGuide?.commonMistakes || [];
+  const detail = activeUnit.lessonDetail || null;
+  const mistakes = getAllUnitMistakes(activeUnit);
+
   return `
     <div style="display:flex;flex-direction:column;gap:16px;">
       <section class="panel">
@@ -546,21 +636,24 @@ function renderSinglePageOverview(band, activeUnit, student, unitCards) {
           </div>
           <div class="flex-row">
             <button type="button" class="btn btn-primary btn-sm" data-launch-unit="${esc(activeUnit.id)}" data-target-tab="vocab">📚 Kelime Sunumu</button>
-            <button type="button" class="btn btn-soft btn-sm" data-launch-unit="${esc(activeUnit.id)}" data-target-tab="practice">🎲 Oyunlar</button>
+            <button type="button" class="btn btn-soft btn-sm" data-launch-unit="${esc(activeUnit.id)}" data-target-tab="grammar">📐 Dilbilgisi</button>
           </div>
         </div>
+
+        ${detail?.conceptIntro ? `<p style="margin:0 0 16px;font-size:0.96rem;line-height:1.65;color:var(--ink);">${esc(detail.conceptIntro)}</p>` : ''}
 
         <div class="grammar-board">
           <div class="grammar-board-title">🖍️ ${esc(activeUnit.grammarBoard.title.replace(/^Tahta Özeti:\s*/i, ''))}</div>
           <div class="grammar-formula-list">
             ${activeUnit.grammarBoard.formulas
               .map(
-                (f) => `
+                (f, i) => `
               <div class="grammar-formula-row">
                 <div class="formula-pill">${esc(f.pattern)}</div>
                 <div class="formula-ex-wrap">
                   <div class="formula-ex">${esc(f.example)}</div>
                   ${f.tr ? `<div class="formula-tr">🇹🇷 ${esc(f.tr)}</div>` : ''}
+                  ${detail?.formulaNotes?.[i] ? `<div class="small" style="opacity:0.88;margin-top:2px;">💡 ${esc(detail.formulaNotes[i])}</div>` : ''}
                 </div>
               </div>
             `
@@ -568,6 +661,70 @@ function renderSinglePageOverview(band, activeUnit, student, unitCards) {
               .join('')}
           </div>
         </div>
+
+        ${
+          detail?.rules?.length
+            ? `
+          <div class="guide-section mt-18">
+            <div class="guide-label">📘 Temel Kurallar</div>
+            <div class="rule-cards-grid">
+              ${detail.rules
+                .map(
+                  (r, i) => `
+                <div class="rule-card-item">
+                  <div class="rule-card-head"><span class="cover-pattern-num">${i + 1}</span><strong>${esc(r.title)}</strong></div>
+                  <p class="small" style="margin:5px 0 7px;color:var(--ink-secondary);line-height:1.5;">${esc(r.desc)}</p>
+                  <div class="rule-sample-pill">${esc(r.sample)}</div>
+                </div>
+              `
+                )
+                .join('')}
+            </div>
+          </div>
+        `
+            : ''
+        }
+
+        ${
+          detail?.table?.rows?.length
+            ? `
+          <div class="guide-section mt-18">
+            <div class="guide-label">📊 ${esc(detail.table.title)}</div>
+            <div class="grammar-table-wrap">
+              <table class="grammar-data-table">
+                <thead><tr>${detail.table.headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead>
+                <tbody>
+                  ${detail.table.rows.map((row) => `<tr>${row.map((cell, ci) => `<td class="${ci === 0 ? 'col-lead' : ''}">${esc(cell)}</td>`).join('')}</tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `
+            : ''
+        }
+
+        ${
+          detail?.dialogue?.lines?.length
+            ? `
+          <div class="guide-section mt-18">
+            <div class="guide-label">💬 Örnek Diyalog: ${esc(detail.dialogue.title)}</div>
+            <div class="dialogue-chat-list">
+              ${detail.dialogue.lines
+                .map(
+                  (line, i) => `
+                <div class="dialogue-bubble ${i % 2 === 1 ? 'alt' : ''}">
+                  <div class="dialogue-speaker">${esc(line.speaker)}</div>
+                  <div class="dialogue-en">${esc(line.en)}</div>
+                  <div class="dialogue-tr">🇹🇷 ${esc(line.tr)}</div>
+                </div>
+              `
+                )
+                .join('')}
+            </div>
+          </div>
+        `
+            : ''
+        }
 
         ${
           mistakes.length
@@ -662,9 +819,8 @@ export function bindPlanTabEvents({
   const activeUnit = band.units.find((u) => u.id === activePlanUnitId) || band.units[0];
   const allBandCards = getAllCardsForBand(band, student);
   const unitCards = allBandCards.filter((c) => c.unitId === activeUnit.id);
-  const unitBuilders = band.builders.filter((b) => b.unitId === activeUnit.id);
   const unitExercises = band.exercises.filter((e) => e.unitId === activeUnit.id);
-  const totalSlides = buildSlidesForUnit(activeUnit, unitCards, unitBuilders, unitExercises).length;
+  const totalSlides = buildSlidesForUnit(activeUnit, unitCards, unitExercises).length;
 
   container.querySelectorAll('[data-plan-unit]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -707,7 +863,6 @@ export function bindPlanTabEvents({
   container.querySelector('#planPrevSlideBtn')?.addEventListener('click', () => stepSlide(-1));
   container.querySelector('#planNextSlideBtn')?.addEventListener('click', () => stepSlide(1));
 
-  // Tablet Touch-Swipe Support on Lesson Slide Card
   const slideCard = container.querySelector('#lessonSlideCard');
   if (slideCard) {
     let startX = null;

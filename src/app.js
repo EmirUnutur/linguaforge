@@ -9,6 +9,7 @@ import { SENTENCES_DATA } from './data/sentences.js';
 import { VOCABULARY_DATA } from './data/vocabulary.js';
 import { EXPRESSIONS_DATA } from './data/expressions.js';
 import { TEACHER_BANDS } from './data/teacherCurriculum.js';
+import { GRAMMAR_TOPICS } from './data/grammarData.js';
 import { loadState, saveState, awardXp, recordSrsReview, logErrorEntry, getTodayXp } from './engine/storage.js';
 import { isCardDue } from './engine/srs.js';
 import { playSfx } from './engine/audio.js';
@@ -21,6 +22,7 @@ import { renderExpressionsView } from './views/expressions.js';
 import { renderMediaLabView } from './views/mediaLab.js';
 import { renderSprintView } from './views/sprint.js';
 import { renderStudioView } from './views/studio.js';
+import { renderGrammarView, openGrammarTopicById } from './views/grammar.js';
 import {
   renderTeacherView,
   setTeacherBand,
@@ -31,6 +33,7 @@ import {
 
 const VIEW_META = {
   dashboard: { title: 'Ana Panel', icon: '◈', label: 'Panel' },
+  grammar: { title: 'Dilbilgisi Stüdyosu', icon: '📐', label: 'Gramer' },
   sentences: { title: 'Cümle Çeviri', icon: '⇄', label: 'Çeviri' },
   vocabulary: { title: 'Kelime Kartları', icon: '❖', label: 'Kelime' },
   cloze: { title: 'Bağlam & Tuzak', icon: '◫', label: 'Bağlam' },
@@ -43,9 +46,10 @@ const VIEW_META = {
 
 const PERSONAL_RAIL_ITEMS = [
   { id: 'dashboard', icon: '◈', label: 'Panel', mobilePrimary: true },
+  { id: 'grammar', icon: '📐', label: 'Gramer', mobilePrimary: true },
   { id: 'sentences', icon: '⇄', label: 'Çeviri', badgeKey: 'sentences', mobilePrimary: true },
   { id: 'vocabulary', icon: '❖', label: 'Kelime', badgeKey: 'vocabulary', mobilePrimary: true },
-  { id: 'cloze', icon: '◫', label: 'Bağlam', mobilePrimary: true },
+  { id: 'cloze', icon: '◫', label: 'Bağlam', mobilePrimary: false },
   { id: 'expressions', icon: '✦', label: 'Deyim', mobilePrimary: false },
   { id: 'media', icon: '◎', label: 'Okuma', mobilePrimary: false },
   { id: 'sprint', icon: '⚡', label: 'Sprint', mobilePrimary: false },
@@ -54,6 +58,7 @@ const PERSONAL_RAIL_ITEMS = [
 
 const CLASSROOM_RAIL_ITEMS = [
   { id: 'plan', icon: '📖', label: 'Konu' },
+  { id: 'grammar', icon: '📐', label: 'Gramer' },
   { id: 'vocab', icon: '📚', label: 'Kelime', showRetryBadge: true },
   { id: 'practice', icon: '🎲', label: 'Oyunlar' },
   { id: 'speaking', icon: '💬', label: 'Konuşma' },
@@ -336,6 +341,7 @@ function navigate(viewName, { rebuild = true } = {}) {
 
   const ctx = buildContext();
   if (currentView === 'dashboard') renderDashboard(viewContainer, ctx);
+  else if (currentView === 'grammar') renderGrammarView(viewContainer, ctx);
   else if (currentView === 'sentences') renderSentencesView(viewContainer, ctx, { rebuildDeck: rebuild });
   else if (currentView === 'vocabulary') renderVocabularyView(viewContainer, ctx, { rebuildDeck: rebuild });
   else if (currentView === 'cloze') renderClozeView(viewContainer, ctx, { rebuild });
@@ -371,11 +377,11 @@ function openShortcutsModal() {
 
 function openGlobalSearchModal() {
   const body = openModal(
-    '🔍 Hızlı Arama — Sınıf, Ünite, Kelime & Cümle',
+    '🔍 Hızlı Arama — Sınıf, Ünite, Dilbilgisi & Kelime',
     `
-      <input type="search" class="text-input full-width" id="globalSearchInput" placeholder="Sınıf, ünite veya kelime ara (ör. 5. sınıf, planets, ruler, mitigate)..." autocomplete="off" />
+      <input type="search" class="text-input full-width" id="globalSearchInput" placeholder="Sınıf, ünite, dilbilgisi veya kelime ara (ör. present perfect, 5. sınıf, ruler, mitigate)..." autocomplete="off" />
       <div class="search-result-list mt-12" id="globalSearchResults">
-        <div class="small muted">54 ünite, 432 sınıf kelimesi ve 527 B1–C1 kartı içinde anında ara.</div>
+        <div class="small muted">54 ünite, 864 sınıf kelimesi, 18 dilbilgisi konusu ve 527 B1–C1 kartı içinde anında ara.</div>
       </div>
     `
   );
@@ -387,11 +393,26 @@ function openGlobalSearchModal() {
   const renderResults = (raw) => {
     const q = raw.trim().toLowerCase();
     if (q.length < 2) {
-      resultsEl.innerHTML = `<div class="small muted">Örnekler: <code>ruler</code>, <code>3. sınıf</code>, <code>planets</code>, <code>democracy</code>, <code>mitigate</code></div>`;
+      resultsEl.innerHTML = `<div class="small muted">Örnekler: <code>present perfect</code>, <code>must</code>, <code>ruler</code>, <code>planets</code>, <code>mitigate</code></div>`;
       return;
     }
 
     const hits = [];
+    for (const gt of GRAMMAR_TOPICS) {
+      if (gt.title.toLowerCase().includes(q) || gt.trTitle.toLowerCase().includes(q) || gt.summary.toLowerCase().includes(q)) {
+        hits.push({
+          kind: `📐 Dilbilgisi · ${gt.level}`,
+          level: gt.level === 'A1' ? 'B1' : gt.level === 'A2' ? 'B2' : 'C1',
+          title: `${gt.emoji} ${gt.title}`,
+          sub: gt.trTitle,
+          action: () => {
+            openGrammarTopicById(gt.id);
+            navigate('grammar');
+          },
+        });
+      }
+      if (hits.length >= 4) break;
+    }
     for (const b of TEACHER_BANDS) {
       for (const u of b.units) {
         if (

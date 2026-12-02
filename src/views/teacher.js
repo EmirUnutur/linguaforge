@@ -24,6 +24,7 @@ import { esc } from '../engine/ui.js';
 import { renderPlanTab, bindPlanTabEvents, resetPlanSlidesForUnit } from './teacherPlan.js';
 import { renderVocabStudioTab, bindVocabStudioEvents, rebuildVocabStudio, focusWordInSpotlight } from './teacherVocab.js';
 import { renderPracticeTab, bindPracticeTabEvents, rebuildPracticeDecks } from './teacherPractice.js';
+import { renderGrammarView, setGrammarPresetLevel } from './grammar.js';
 import { openCurriculumPickerModal } from './teacherCurriculumPicker.js';
 import { renderClassroomDrawer } from './teacherDrawer.js';
 
@@ -98,8 +99,15 @@ export function setTeacherBand(bandId, unitId = null) {
 }
 
 export function setTeacherTab(tabId) {
-  const valid = ['plan', 'vocab', 'practice', 'speaking', 'board'];
-  if (valid.includes(tabId)) ui.tab = tabId;
+  const valid = ['plan', 'grammar', 'vocab', 'practice', 'speaking', 'board'];
+  if (valid.includes(tabId)) {
+    ui.tab = tabId;
+    if (tabId === 'grammar') {
+      const student = getActiveStudent(store);
+      const band = getTeacherBand(student.bandId);
+      setGrammarPresetLevel(band.cefr);
+    }
+  }
 }
 
 export function getTeacherNavState() {
@@ -125,9 +133,21 @@ export function renderTeacherView(container, ctx, { rebuild = true } = {}) {
 
   renderTopClassroomStrip(container, ctx, band, student);
 
-  container.innerHTML = `<div class="classroom-stage" id="classroomStage">${renderActiveTab(band, student)}</div>`;
-
-  bindActiveTabEvents(container, ctx, band, student);
+  if (ui.tab === 'grammar') {
+    container.innerHTML = `<div class="classroom-stage" id="classroomStage"></div>`;
+    const stageEl = container.querySelector('#classroomStage');
+    renderGrammarView(stageEl, ctx, {
+      onAwardReward: (stars) => {
+        student.stars += stars;
+        saveTeacherStore(store);
+        const valEl = document.getElementById('topbarStarVal');
+        if (valEl) valEl.textContent = `⭐ ${student.stars}`;
+      },
+    });
+  } else {
+    container.innerHTML = `<div class="classroom-stage" id="classroomStage">${renderActiveTab(band, student)}</div>`;
+    bindActiveTabEvents(container, ctx, band, student);
+  }
 
   if (ui.drawerOpen) {
     openOrRefreshDrawer(container, ctx, band, student);
@@ -704,7 +724,8 @@ function bindActiveTabEvents(container, ctx, band, student) {
         student.unitId = unitId;
         ui.activePlanUnitId = unitId;
         saveTeacherStore(store);
-        ui.tab = targetTab === 'quiz' || targetTab === 'builder' ? 'practice' : targetTab || 'vocab';
+        const mapped = targetTab === 'quiz' || targetTab === 'builder' ? 'practice' : targetTab || 'vocab';
+        setTeacherTab(mapped);
         playSfx('click', state.settings.sound);
         rerender(true);
       },

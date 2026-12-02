@@ -1,9 +1,10 @@
 /**
- * Unified Teacher Area Curriculum Index (3rd–8th Grade · A1 → B1)
- * Official MEB English Curriculum across 6 individual grade levels:
- *   3. Sınıf (8 Ünite) · 4. Sınıf (10 Ünite) · 5. Sınıf Maarif (8 Tema)
- *   6. Sınıf (8 Ünite) · 7. Sınıf (10 Ünite) · 8. Sınıf LGS (10 Ünite)
- * Total: 54 MEB Units · 432 Target Words · 162 Sentence Builders · 162 Exercises · 54 Role-Plays · 72 Spinner Prompts
+ * Unified 3rd–8th Grade MEB Curriculum Index (A1 → B1)
+ * Automatically merges base grade packs (grade3..grade8) with rich enrichment packs (grade3Extra..grade8Extra):
+ *   - 54 MEB Units · 864 Target Words (16 words per unit!)
+ *   - Deep student-facing lessonDetails per unit (conceptIntro, 4 rules, conjugation/comparison table,
+ *     formulaNotes, 4-line bilingual dialogue, extra common mistake)
+ *   - 162 Sentence Builders · 162 Exercises · 54 Role-Plays · 72 Spinner Prompts
  */
 import { GRADE_3_DATA } from './teacher/grade3.js';
 import { GRADE_4_DATA } from './teacher/grade4.js';
@@ -11,14 +12,33 @@ import { GRADE_5_DATA } from './teacher/grade5.js';
 import { GRADE_6_DATA } from './teacher/grade6.js';
 import { GRADE_7_DATA } from './teacher/grade7.js';
 import { GRADE_8_DATA } from './teacher/grade8.js';
+import { GRADE_3_EXTRA } from './teacher/grade3Extra.js';
+import { GRADE_4_EXTRA } from './teacher/grade4Extra.js';
+import { GRADE_5_EXTRA } from './teacher/grade5Extra.js';
+import { GRADE_6_EXTRA } from './teacher/grade6Extra.js';
+import { GRADE_7_EXTRA } from './teacher/grade7Extra.js';
+import { GRADE_8_EXTRA } from './teacher/grade8Extra.js';
+
+function enrichGradeBand(base, extra) {
+  const detailsMap = extra?.lessonDetails || {};
+  const extraWords = Array.isArray(extra?.extraWords) ? extra.extraWords : [];
+  return {
+    ...base,
+    units: base.units.map((u) => ({
+      ...u,
+      lessonDetail: detailsMap[u.id] || u.lessonDetail || null,
+    })),
+    flashcards: [...base.flashcards, ...extraWords],
+  };
+}
 
 export const TEACHER_BANDS = [
-  GRADE_3_DATA,
-  GRADE_4_DATA,
-  GRADE_5_DATA,
-  GRADE_6_DATA,
-  GRADE_7_DATA,
-  GRADE_8_DATA,
+  enrichGradeBand(GRADE_3_DATA, GRADE_3_EXTRA),
+  enrichGradeBand(GRADE_4_DATA, GRADE_4_EXTRA),
+  enrichGradeBand(GRADE_5_DATA, GRADE_5_EXTRA),
+  enrichGradeBand(GRADE_6_DATA, GRADE_6_EXTRA),
+  enrichGradeBand(GRADE_7_DATA, GRADE_7_EXTRA),
+  enrichGradeBand(GRADE_8_DATA, GRADE_8_EXTRA),
 ];
 
 const LEGACY_BAND_MAP = {
