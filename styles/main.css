@@ -2103,3 +2103,405 @@ button {
     padding: 9px 14px;
   }
 }
+
+
+/* ==========================================================================
+   Öğretmen Alanı — İlkokul & Ortaokul (3–8. Sınıf · A1 → B1) Birebir Ders Stüdyosu
+   ========================================================================== */
+
+.nav-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 8px 6px;
+}
+
+.nav-item-teacher {
+  background: linear-gradient(135deg, rgba(13, 148, 136, 0.08), rgba(67, 56, 202, 0.08));
+  border: 1px solid var(--border);
+}
+
+.nav-item-teacher.active {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+
+.teacher-badge {
+  background: var(--b1-soft);
+  color: var(--b1-text);
+}
+
+/* Ana Panel Teacher Entry Banner */
+.teacher-entry-banner {
+  background: linear-gradient(135deg, rgba(13, 148, 136, 0.08) 0%, rgba(67, 56, 202, 0.07) 100%), var(--surface);
+  border: 1.5px solid var(--b1);
+  border-radius: var(--radius-lg);
+  padding: 20px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  box-shadow: var(--shadow-sm);
+}
+
+.teacher-entry-info {
+  flex: 1 1 380px;
+  min-width: 0;
+}
+
+.teacher-entry-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+/* Teacher Live Classroom Control Bar */
+.teacher-bar {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 16px 20px;
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.teacher-bar-top,
+.teacher-bar-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.teacher-bar-bottom {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.grade-band-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.grade-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--border);
+  background: var(--bg);
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+  transition: all var(--transition);
+}
+
+.grade-pill:hover {
+  border-color: var(--primary);
+  color: var(--ink);
+}
+
+.grade-pill.active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+  box-shadow: var(--shadow-xs);
+}
+
+.teacher-bar-actions,
+.teacher-control-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.teacher-student-input {
+  width: 210px;
+}
+
+.star-counter-box,
+.timer-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+}
+
+.star-count {
+  font-weight: 800;
+  font-size: 0.92rem;
+  color: var(--accent-gold);
+  min-width: 44px;
+}
+
+.timer-readout {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 0.88rem;
+  min-width: 72px;
+}
+
+/* Visual Classroom Grammar Board */
+.grammar-board {
+  background: linear-gradient(145deg, #172536, #1E3247);
+  color: #F8FAFC;
+  border-radius: var(--radius-md);
+  padding: 18px 20px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: var(--shadow-sm);
+}
+
+.grammar-board-title {
+  font-weight: 800;
+  font-size: 0.96rem;
+  margin-bottom: 12px;
+  color: #FDE68A;
+}
+
+.grammar-formula-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.grammar-formula-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.formula-pill {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 7px;
+  background: rgba(45, 212, 191, 0.2);
+  color: #5EEAD4;
+}
+
+.formula-ex {
+  font-family: var(--font-serif);
+  font-size: 1.05rem;
+  color: #FFFFFF;
+}
+
+/* Live Visual Flashcard Extras */
+.teacher-card-emoji {
+  font-size: 3.4rem;
+  line-height: 1.1;
+  margin-bottom: 10px;
+}
+
+.teacher-card-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+/* Baamboozle-Style Mystery Box Grid */
+.mystery-box-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.mystery-box {
+  min-height: 98px;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--border-strong);
+  background: linear-gradient(145deg, var(--primary-soft), var(--surface));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  box-shadow: var(--shadow-xs);
+}
+
+.mystery-box:hover {
+  transform: translateY(-3px);
+  border-color: var(--primary);
+  box-shadow: var(--shadow-md);
+}
+
+.mystery-box.solved {
+  background: linear-gradient(145deg, var(--accent-gold-soft), var(--success-soft));
+  border-color: var(--success);
+}
+
+.mystery-num {
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: var(--primary);
+  line-height: 1.1;
+}
+
+.mystery-box.solved .mystery-num {
+  color: var(--success);
+}
+
+.mystery-sub {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--ink-secondary);
+}
+
+/* Speaking Spinner & Role-Play Cards */
+.spinner-stage {
+  margin-top: 14px;
+  padding: 20px 22px;
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  border: 2px dashed var(--border-strong);
+  text-align: center;
+  min-height: 76px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.spinner-stage.spinning {
+  border-color: var(--accent-gold);
+  background: var(--accent-gold-soft);
+}
+
+.spinner-prompt-text {
+  font-family: var(--font-serif);
+  font-size: 1.32rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.role-split {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+.role-box {
+  padding: 11px 13px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.role-box.teacher-role {
+  border-left: 3px solid var(--b2);
+}
+
+.role-box.student-role {
+  border-left: 3px solid var(--b1);
+}
+
+.role-label {
+  font-size: 0.75rem;
+  font-weight: 800;
+  margin-bottom: 4px;
+  color: var(--ink);
+}
+
+/* Mobile Responsive Overrides for Öğretmen Alanı */
+@media (max-width: 960px) {
+  .teacher-entry-banner {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 18px 16px;
+    gap: 14px;
+  }
+
+  .teacher-entry-actions {
+    align-items: flex-start;
+    width: 100%;
+  }
+
+  .mystery-box-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .teacher-bar {
+    padding: 14px;
+    border-radius: var(--radius-md);
+  }
+
+  .grade-band-pills {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+
+  .grade-band-pills::-webkit-scrollbar {
+    display: none;
+  }
+
+  .grade-pill {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    min-height: 40px;
+    padding: 7px 12px;
+  }
+
+  .teacher-bar-actions,
+  .teacher-control-group {
+    width: 100%;
+  }
+
+  .teacher-student-input,
+  #teacherUnitSelect {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  .star-counter-box,
+  .timer-box {
+    flex: 1 1 auto;
+    justify-content: space-between;
+  }
+
+  .teacher-card-emoji {
+    font-size: 2.6rem;
+  }
+
+  .teacher-card-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .mystery-box-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .mystery-box {
+    min-height: 78px;
+  }
+
+  .mystery-num {
+    font-size: 1.4rem;
+  }
+
+  .spinner-prompt-text {
+    font-size: 1.12rem;
+  }
+}

@@ -13,6 +13,7 @@ import { renderClozeView } from './views/cloze.js';
 import { renderExpressionsView } from './views/expressions.js';
 import { renderMediaLabView } from './views/mediaLab.js';
 import { renderStudioView } from './views/studio.js';
+import { renderTeacherView, setTeacherBand, cleanupTeacherView } from './views/teacher.js';
 
 const VIEW_META = {
   dashboard: { title: 'Ana Panel', sub: 'Günlük hedeflerin, serin ve akıllı tekrar kuyruğun' },
@@ -22,6 +23,7 @@ const VIEW_META = {
   expressions: { title: 'Deyim, Phrasal Verb & Collocation', sub: 'British Council & BBC Learning English doğal B1–C1 kalıpları' },
   media: { title: 'Etkileşimli Okuma', sub: 'Readlang tarzı tıklanabilir sözlüklü B1–C1 makaleler ve anlama testleri' },
   studio: { title: 'Kartlarım & Rozetler', sub: 'Kendi B1–C1 desteni oluştur, başarımlarını ve yedeklerini yönet' },
+  teacher: { title: 'Öğretmen Alanı (3–8. Sınıf)', sub: 'İlkokul & ortaokul (A1 → B1) birebir canlı ders stüdyosu' },
 };
 
 const state = loadState();
@@ -111,12 +113,18 @@ function rateSrsCard(cardId, quality) {
   refreshChrome();
 }
 
+function openTeacher(bandId = null) {
+  if (bandId) setTeacherBand(bandId);
+  navigate('teacher', { rebuild: true });
+}
+
 function buildContext() {
   return {
     state,
     allSentences: getAllSentences(),
     allVocab: getAllVocab(),
     navigate,
+    openTeacher,
     grantXp,
     rateSrsCard,
     notify,
@@ -133,12 +141,19 @@ function navigate(viewName, { rebuild = true } = {}) {
   if (currentView === 'vocabulary' && viewName !== 'vocabulary') {
     cleanupVocabView();
   }
+  if (currentView === 'teacher' && viewName !== 'teacher') {
+    cleanupTeacherView();
+  }
   currentView = VIEW_META[viewName] ? viewName : 'dashboard';
   closeMobileSidebar();
 
   const meta = VIEW_META[currentView];
   topbarTitle.textContent = meta.title;
   topbarSubtitle.textContent = meta.sub;
+  const globalFilterEl = document.getElementById('globalLevelFilter');
+  if (globalFilterEl) {
+    globalFilterEl.style.display = currentView === 'teacher' ? 'none' : '';
+  }
   refreshChrome();
 
   const ctx = buildContext();
@@ -149,6 +164,7 @@ function navigate(viewName, { rebuild = true } = {}) {
   else if (currentView === 'expressions') renderExpressionsView(viewContainer, ctx, { rebuild });
   else if (currentView === 'media') renderMediaLabView(viewContainer, ctx);
   else if (currentView === 'studio') renderStudioView(viewContainer, ctx);
+  else if (currentView === 'teacher') renderTeacherView(viewContainer, ctx, { rebuild });
 
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }

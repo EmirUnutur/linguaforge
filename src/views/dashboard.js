@@ -6,10 +6,12 @@ import { getMasteryStatus, isCardDue } from '../engine/srs.js';
 import { CLOZE_DATA } from '../data/cloze.js';
 import { EXPRESSIONS_DATA, ERROR_SPOTTING_DATA } from '../data/expressions.js';
 import { READINGS_DATA } from '../data/readings.js';
+import { getTeacherTotals } from '../data/teacherCurriculum.js';
 import { esc } from '../engine/ui.js';
 
 export function renderDashboard(container, ctx) {
-  const { state, allSentences, allVocab, navigate } = ctx;
+  const { state, allSentences, allVocab, navigate, openTeacher } = ctx;
+  const tTotals = getTeacherTotals();
   const todayXp = getTodayXp(state);
   const goalPct = Math.min(100, Math.round((todayXp / state.dailyGoal) * 100));
   const rank = getRankInfo(state.xp);
@@ -92,6 +94,28 @@ export function renderDashboard(container, ctx) {
           </div>
         </div>
         <div class="small muted">Günlük Hedef (%${goalPct})</div>
+      </div>
+    </section>
+
+    <!-- Teacher Area Entry Banner (1-on-1 Primary & Middle School Studio) -->
+    <section class="teacher-entry-banner mb-16">
+      <div class="teacher-entry-info">
+        <div class="flex-row" style="margin-bottom:6px;">
+          <span class="tag-chip accent">👩‍🏫 Öğretmen Alanı · A1 → B1</span>
+          <span class="small muted">${tTotals.units} MEB Ünitesi · ${tTotals.flashcards} Canlı Kart · ${tTotals.exercises} Kutu/Test · ${tTotals.roleplays} Rol Yapma</span>
+        </div>
+        <h3 style="margin:0 0 5px;font-size:1.15rem;font-weight:800;">İlkokul & Ortaokul Birebir Ders Stüdyosu (3–8. Sınıf)</h3>
+        <p class="small muted" style="margin:0;">
+          Kişisel B1–C1 çalışmandan tamamen bağımsız! Canlı ders sayacı, öğrenci yıldız ödülleri, öğrenci ekranı modu, Baamboozle tarzı kutu açma oyunu, konuşma çarkı ve tek tıkla WhatsApp ders raporu.
+        </p>
+      </div>
+      <div class="teacher-entry-actions">
+        <div class="flex-row" style="gap:6px;">
+          <button type="button" class="pill-btn" data-open-teacher="grade-3-4">🎒 3–4. Sınıf (A1)</button>
+          <button type="button" class="pill-btn" data-open-teacher="grade-5-6">⏰ 5–6. Sınıf (A1–A2)</button>
+          <button type="button" class="pill-btn" data-open-teacher="grade-7-8">🎯 7–8. Sınıf (LGS · B1)</button>
+        </div>
+        <button type="button" class="btn btn-primary" data-open-teacher="">👩‍🏫 Öğretmen Alanına Geç →</button>
       </div>
     </section>
 
@@ -266,5 +290,9 @@ export function renderDashboard(container, ctx) {
 
   container.querySelectorAll('[data-go]').forEach((btn) => {
     btn.addEventListener('click', () => navigate(btn.dataset.go));
+  });
+
+  container.querySelectorAll('[data-open-teacher]').forEach((btn) => {
+    btn.addEventListener('click', () => openTeacher(btn.dataset.openTeacher || null));
   });
 }
