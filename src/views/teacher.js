@@ -1,16 +1,13 @@
 /**
- * Öğretmen Alanı — İlkokul & Ortaokul (3–8. Sınıf · A1 → B1) Birebir Ders Stüdyosu (v2)
- * Özellikler:
- *   - Çoklu Öğrenci Profilleri (her öğrencinin kendi sınıfı, yıldızı, tekrar listesi, özel kartları ve geçmişi)
- *   - 7 Canlı Ders Aracı:
- *       1) 📋 Ders Planı & Tahta (45 dk akış, kazanımlar, görsel gramer tahtası + 🖨️ PDF Çalışma Kağıdı)
- *       2) 🃏 Canlı Kartlar & ⚡ Eşleştirme Oyunu (Wordwall tarzı 6 çift + ＋ Derse Özel Kart Ekle)
- *       3) 🧩 Cümle Tahtası (tıklanabilir kelime blokları + adım adım ipucu)
- *       4) 🎲 Kutu Oyunu (Baamboozle) & Sıralı Alıştırma
- *       5) 💬 Konuşma & Çark (1-on-1 rol yapma + konuşma çarkı)
- *       6) 🖍️ Beyaz Tahta (Dokunmatik/Fare HTML5 Canvas + ESL şablonları + metin damgalama)
- *       7) 📝 Ders Raporu & Ödev (WhatsApp/veli raporu + 🖨️ PDF + öğrenci bazlı ders geçmişi)
- * Not: Seslendirme (TTS) içermez.
+ * 3–8. Sınıf Ders Stüdyosu — Lean Coordinator (iPadOS Classroom Rail Architecture)
+ * 5 Crystal-Clear Stops on Left Navigation Rail (Bottom Bar on Portrait/Mobile):
+ *   1) 📖 Konu     — İnteraktif Konu Anlatım Slaytı & Tek Sayfa Özet (teacherPlan.js)
+ *   2) 📚 Kelime   — Birleşik Kelime Stüdyosu: Sahne, Galeri, 3D Kart, Eşleştir, Yazım, Bağlam, Test (teacherVocab.js)
+ *   3) 🎲 Oyunlar  — Kutu Oyunu, Cümle Tahtası & Sıralı Test (teacherPractice.js)
+ *   4) 💬 Konuşma  — Konuşma Çarkı & Diyalog Kartları
+ *   5) 🖍️ Tahta    — Tam Genişlik Dokunmatik Beyaz Tahta
+ * + Single 56px Top Strip: [🏫 3. Sınıf · Ünite 2 ▾] + ◀/▶ + [⭐] + [👤 Araçlar Çekmecesi]
+ * Not: Seslendirme (TTS) içermez. Tamamen öğrenci odaklıdır.
  */
 import { TEACHER_BANDS, getTeacherBand, normalizeTeacherBandId } from '../data/teacherCurriculum.js';
 import {
@@ -22,59 +19,36 @@ import {
   resetStudentLesson,
 } from '../engine/teacherStorage.js';
 import { openPrintableWorksheet } from '../engine/worksheetPrint.js';
-import { evaluateTranslation } from '../engine/evaluator.js';
 import { playSfx } from '../engine/audio.js';
-import { esc, shuffle } from '../engine/ui.js';
-import { renderPlanTab, bindPlanTabEvents } from './teacherPlan.js';
+import { esc } from '../engine/ui.js';
+import { renderPlanTab, bindPlanTabEvents, resetPlanSlidesForUnit } from './teacherPlan.js';
 import { renderVocabStudioTab, bindVocabStudioEvents, rebuildVocabStudio, focusWordInSpotlight } from './teacherVocab.js';
+import { renderPracticeTab, bindPracticeTabEvents, rebuildPracticeDecks } from './teacherPractice.js';
+import { openCurriculumPickerModal } from './teacherCurriculumPicker.js';
+import { renderClassroomDrawer } from './teacherDrawer.js';
 
 const store = loadTeacherStore();
 
 const ui = {
-  tab: 'plan', // 'plan' | 'vocab' | 'cards' | 'builder' | 'quiz' | 'speaking' | 'board' | 'report'
+  tab: 'plan', // 'plan' | 'vocab' | 'practice' | 'speaking' | 'board'
   activePlanUnitId: null,
-  revealedCcqs: new Set(),
-  focusMode: false,
+  drawerOpen: false,
   showAddStudentForm: false,
   // Live timer (seconds)
   timerPresetMin: 40,
   timerSecondsLeft: 40 * 60,
   timerRunning: false,
   timerIntervalId: null,
-  // Flashcards & Wordwall Match state
-  cardSubMode: 'flip', // 'flip' | 'match' | 'add'
-  cardDeck: [],
-  cardIdx: 0,
-  cardFlipped: false,
-  cardRetryOnly: false,
-  matchTiles: [],
-  matchSelected: null,
-  matchWrong: [],
-  matchSolved: new Set(),
-  matchDone: false,
-  // Sentence builder state
-  builderDeck: [],
-  builderIdx: 0,
-  builderPool: [],
-  builderPlaced: [],
-  builderEval: null,
-  // Quiz & Mystery Box state
-  quizSubMode: 'boxes', // 'boxes' | 'list'
-  boxRewards: {},
-  activeBoxId: null,
-  quizIdx: 0,
-  quizPicked: null,
-  quizShowRule: false,
   // Speaking spinner state
   spinnerText: '',
   spinnerSpinning: false,
   // Whiteboard state
   wbColor: '#161B26',
   wbSize: 4,
-  wbTool: 'pen', // 'pen' | 'highlighter' | 'eraser'
-  wbTemplate: 'blank', // 'blank' | 'timeline' | 'compare' | 'prepositions'
-  wbStrokes: [], // { tool, color, size, points: [{x,y}] }
-  wbStamps: [], // { text, color, x, y }
+  wbTool: 'pen',
+  wbTemplate: 'blank',
+  wbStrokes: [],
+  wbStamps: [],
 };
 
 function stopTimer() {
@@ -100,66 +74,12 @@ function filterByUnit(items, student) {
   return items.filter((item) => item.unitId === student.unitId || item.unitId === 'custom');
 }
 
-function setupBuilderCard(card) {
-  ui.builderEval = null;
-  if (!card) {
-    ui.builderPool = [];
-    ui.builderPlaced = [];
-    return;
-  }
-  const tokens = card.en.trim().split(/\s+/);
-  ui.builderPool = shuffle(tokens.map((text, i) => ({ id: `${card.id}-${i}`, text })));
-  ui.builderPlaced = [];
-}
-
-function initTeacherMatch(pool) {
-  const sample = shuffle(pool).slice(0, Math.min(6, pool.length));
-  const tiles = [];
-  sample.forEach((c) => {
-    tiles.push({ uid: `en-${c.id}`, pairId: c.id, side: 'en', text: c.en, emoji: c.emoji });
-    tiles.push({ uid: `tr-${c.id}`, pairId: c.id, side: 'tr', text: c.tr, emoji: '' });
-  });
-  ui.matchTiles = shuffle(tiles);
-  ui.matchSelected = null;
-  ui.matchWrong = [];
-  ui.matchSolved = new Set();
-  ui.matchDone = false;
-}
-
-function ensureBoxRewards(band) {
-  band.exercises.forEach((ex, i) => {
-    if (!ui.boxRewards[ex.id]) {
-      ui.boxRewards[ex.id] = i % 5 === 4 ? 3 : i % 2 === 1 ? 2 : 1;
-    }
-  });
-}
-
 function rebuildDecks(band, student) {
-  const allCards = filterByUnit(getAllCardsForBand(band, student), student);
-  let cards = allCards;
-  if (ui.cardRetryOnly) {
-    cards = cards.filter((c) => student.retryCardIds.includes(c.id));
-  }
-  ui.cardDeck = cards;
-  ui.cardIdx = 0;
-  ui.cardFlipped = false;
-  initTeacherMatch(allCards);
-
-  ui.builderDeck = filterByUnit(band.builders, student);
-  ui.builderIdx = 0;
-  setupBuilderCard(ui.builderDeck[0]);
-
-  ensureBoxRewards(band);
-  ui.activeBoxId = null;
-  ui.quizIdx = 0;
-  ui.quizPicked = null;
-  ui.quizShowRule = false;
-
   if (!band.units.some((u) => u.id === ui.activePlanUnitId)) {
     ui.activePlanUnitId = student.unitId !== 'ALL' ? student.unitId : band.units[0]?.id || null;
   }
-
   rebuildVocabStudio(band, student, getAllCardsForBand, filterByUnit);
+  rebuildPracticeDecks(band, student, filterByUnit);
 }
 
 export function setTeacherBand(bandId, unitId = null) {
@@ -168,139 +88,323 @@ export function setTeacherBand(bandId, unitId = null) {
     const student = getActiveStudent(store);
     const band = getTeacherBand(cleanId);
     student.bandId = cleanId;
-    student.unitId = unitId && band.units.some((u) => u.id === unitId) ? unitId : 'ALL';
+    student.unitId = unitId && (unitId === 'ALL' || band.units.some((u) => u.id === unitId)) ? unitId : band.units[0]?.id || 'ALL';
     saveTeacherStore(store);
     ui.activePlanUnitId = student.unitId !== 'ALL' ? student.unitId : band.units[0]?.id || null;
+    resetPlanSlidesForUnit(ui.activePlanUnitId);
     ui.spinnerText = '';
     rebuildDecks(band, student);
   }
 }
 
+export function setTeacherTab(tabId) {
+  const valid = ['plan', 'vocab', 'practice', 'speaking', 'board'];
+  if (valid.includes(tabId)) ui.tab = tabId;
+}
+
+export function getTeacherNavState() {
+  const student = getActiveStudent(store);
+  const band = getTeacherBand(student.bandId);
+  const allCards = getAllCardsForBand(band, student);
+  const retryCount = allCards.filter((c) => student.retryCardIds.includes(c.id)).length;
+  return { activeTab: ui.tab, retryCount, band, student };
+}
+
 export function cleanupTeacherView() {
   stopTimer();
-  document.body.classList.remove('teacher-focus-mode');
+  ui.drawerOpen = false;
 }
 
 export function renderTeacherView(container, ctx, { rebuild = true } = {}) {
-  document.body.classList.toggle('teacher-focus-mode', ui.focusMode);
   const student = getActiveStudent(store);
   const band = getTeacherBand(student.bandId);
 
-  if (rebuild || (!ui.cardDeck.length && !ui.cardRetryOnly)) {
+  if (rebuild || !ui.activePlanUnitId) {
     rebuildDecks(band, student);
   }
 
-  const allCards = getAllCardsForBand(band, student);
-  const retryCount = allCards.filter((c) => student.retryCardIds.includes(c.id)).length;
+  renderTopClassroomStrip(container, ctx, band, student);
 
-  container.innerHTML = `
-    <!-- Live 1-on-1 Classroom Control Bar -->
-    <section class="teacher-bar mb-16">
-      <div class="teacher-bar-top">
-        <div class="grade-band-pills" role="group" aria-label="Sınıf seviyesi">
-          ${TEACHER_BANDS.map(
-            (b) => `
-            <button type="button" class="grade-pill ${b.id === band.id ? 'active' : ''}" data-band="${esc(b.id)}">
-              <span>${esc(b.shortLabel)}</span>
-              <span class="level-badge ${b.colorClass}">${esc(b.cefr)}</span>
-            </button>
-          `
-          ).join('')}
-        </div>
+  container.innerHTML = `<div class="classroom-stage" id="classroomStage">${renderActiveTab(band, student)}</div>`;
 
-        <div class="teacher-bar-actions">
-          <button
-            type="button"
-            class="pill-btn ${ui.focusMode ? 'btn-soft' : ''}"
-            id="toggleFocusModeBtn"
-            title="Yan menüyü gizleyip tam genişlikte çalış"
-          >
-            ${ui.focusMode ? '⤡ Menüyü Aç' : '⤢ Tam Ekran'}
-          </button>
-          <button type="button" class="ghost-btn btn-sm" id="backToPersonalBtn">← B1–C1 Panel</button>
-        </div>
+  bindActiveTabEvents(container, ctx, band, student);
+
+  if (ui.drawerOpen) {
+    openOrRefreshDrawer(container, ctx, band, student);
+  } else {
+    ctx.closeDrawer();
+  }
+}
+
+/* ==================== SINGLE 56PX CONTEXTUAL TOP STRIP ==================== */
+function renderTopClassroomStrip(container, ctx, band, student) {
+  const activeUnit =
+    student.unitId !== 'ALL'
+      ? band.units.find((u) => u.id === student.unitId)
+      : band.units.find((u) => u.id === ui.activePlanUnitId) || band.units[0];
+
+  const unitLabel =
+    student.unitId === 'ALL'
+      ? `Tüm Üniteler (${band.units.length})`
+      : activeUnit
+      ? `Ü${activeUnit.number}: ${activeUnit.trTitle}`
+      : 'Ünite Seç';
+
+  ctx.topbarContextEl.innerHTML = `
+    <div class="classroom-breadcrumb-bar">
+      <button type="button" class="curriculum-trigger-btn" id="openCurriculumPickerBtn" title="Sınıf veya ünite değiştir">
+        <span class="curriculum-grade-tag">${esc(band.shortLabel)}</span>
+        <span class="curriculum-unit-name">${activeUnit && student.unitId !== 'ALL' ? `${activeUnit.emoji} ` : ''}${esc(unitLabel)}</span>
+        <span class="curriculum-caret" aria-hidden="true">▾</span>
+      </button>
+
+      <div class="unit-stepper-group" aria-label="Önceki veya sonraki ünite">
+        <button type="button" class="icon-btn compact-step" id="prevUnitBtn" title="Önceki ünite" aria-label="Önceki ünite">◀</button>
+        <button type="button" class="icon-btn compact-step" id="nextUnitBtn" title="Sonraki ünite" aria-label="Sonraki ünite">▶</button>
       </div>
-
-      <div class="teacher-bar-bottom">
-        <!-- Multi-Student Profile Switcher & Unit Filter -->
-        <div class="teacher-control-group">
-          <select class="select-input" id="studentProfileSelect" aria-label="Aktif öğrenci profili" style="min-width:170px;font-weight:700;">
-            ${store.students
-              .map((s) => {
-                const sb = getTeacherBand(s.bandId);
-                return `<option value="${esc(s.id)}" ${s.id === student.id ? 'selected' : ''}>👤 ${esc(s.name)} (${esc(sb.shortLabel)})</option>`;
-              })
-              .join('')}
-          </select>
-          <button type="button" class="pill-btn" id="toggleAddStudentBtn" title="Yeni öğrenci profili ekle">＋ Öğrenci</button>
-
-          <select class="select-input" id="teacherUnitSelect" aria-label="Ünite filtresi">
-            <option value="ALL" ${student.unitId === 'ALL' ? 'selected' : ''}>Tüm Üniteler (${band.units.length})</option>
-            ${band.units
-              .map(
-                (u) =>
-                  `<option value="${esc(u.id)}" ${student.unitId === u.id ? 'selected' : ''}>Ünite ${u.number}: ${esc(u.trTitle)}</option>`
-              )
-              .join('')}
-          </select>
-        </div>
-
-        <div class="teacher-control-group">
-          <div class="star-counter-box">
-            <span class="star-count" id="teacherStarDisplay">⭐ ${student.stars}</span>
-            <button type="button" class="btn btn-soft btn-sm" data-add-star="1">+1 ⭐</button>
-            <button type="button" class="btn btn-primary btn-sm" data-add-star="3">+3 🌟</button>
-          </div>
-
-          <div class="timer-box">
-            <span class="timer-readout" id="teacherTimerReadout">⏱ ${formatTimer(ui.timerSecondsLeft)}</span>
-            <button type="button" class="icon-btn" id="timerToggleBtn" title="Başlat / Duraklat">${ui.timerRunning ? '⏸' : '▶'}</button>
-            <button type="button" class="icon-btn" id="timerResetBtn" title="Sıfırla (40 / 50 dk)">↺</button>
-          </div>
-        </div>
-      </div>
-
-      ${
-        ui.showAddStudentForm
-          ? `
-        <form id="addStudentForm" class="teacher-add-student-row">
-          <input type="text" class="text-input" name="name" placeholder="Yeni öğrenci adı (ör. Mert, Ece...)" required style="flex:1 1 170px;" />
-          <select class="select-input" name="bandId">
-            ${TEACHER_BANDS.map((b) => `<option value="${esc(b.id)}" ${b.id === band.id ? 'selected' : ''}>${esc(b.title)}</option>`).join('')}
-          </select>
-          <button type="submit" class="btn btn-primary btn-sm">✓ Profil Oluştur</button>
-          ${
-            store.students.length > 1
-              ? `<button type="button" class="btn btn-danger-soft btn-sm" id="deleteActiveStudentBtn">🗑 ${esc(student.name)} Sil</button>`
-              : ''
-          }
-        </form>
-      `
-          : ''
-      }
-    </section>
-
-    <!-- 8 Classroom Tool Tabs -->
-    <div class="mode-toolbar">
-      <div class="mode-tabs" role="tablist">
-        <button class="mode-tab ${ui.tab === 'plan' ? 'active' : ''}" data-ttab="plan">📖 Konu & Kalıplar</button>
-        <button class="mode-tab ${ui.tab === 'vocab' ? 'active' : ''}" data-ttab="vocab">📚 Kelime Öğrenme ${retryCount ? `(${retryCount})` : ''}</button>
-        <button class="mode-tab ${ui.tab === 'cards' ? 'active' : ''}" data-ttab="cards">🃏 Kart & Eşleştir</button>
-        <button class="mode-tab ${ui.tab === 'builder' ? 'active' : ''}" data-ttab="builder">🧩 Cümle Tahtası</button>
-        <button class="mode-tab ${ui.tab === 'quiz' ? 'active' : ''}" data-ttab="quiz">🎲 Kutu Oyunu</button>
-        <button class="mode-tab ${ui.tab === 'speaking' ? 'active' : ''}" data-ttab="speaking">💬 Konuşma & Çark</button>
-        <button class="mode-tab ${ui.tab === 'board' ? 'active' : ''}" data-ttab="board">🖍️ Beyaz Tahta</button>
-        <button class="mode-tab ${ui.tab === 'report' ? 'active' : ''}" data-ttab="report">📝 Özet & PDF</button>
-      </div>
-    </div>
-
-    <div id="teacherTabBody">
-      ${renderActiveTab(band, student)}
     </div>
   `;
 
-  bindTeacherChrome(container, ctx, band, student);
-  bindActiveTabEvents(container, ctx, band, student);
+  ctx.topbarClassroomActionsEl.innerHTML = `
+    <button type="button" class="topbar-star-btn" id="quickStarBtn" title="Hızlı +1 Yıldız ver">
+      <span id="topbarStarVal">⭐ ${student.stars}</span>
+    </button>
+    <button type="button" class="topbar-drawer-btn" id="openClassroomDrawerBtn" title="Öğrenci profili, süre, ödev ve PDF araçları">
+      <span>👤 ${esc(student.name)}</span>
+      <span class="drawer-btn-sub">· Araçlar</span>
+    </button>
+  `;
+
+  ctx.topbarContextEl.querySelector('#openCurriculumPickerBtn')?.addEventListener('click', () => {
+    playSfx('click', ctx.state.settings.sound);
+    openCurriculumPickerModal({
+      openModal: ctx.openModal,
+      closeModal: ctx.closeModal,
+      activeBandId: band.id,
+      activeUnitId: student.unitId,
+      student,
+      getAllCardsForBand,
+      onPick: (pickedBandId, pickedUnitId) => {
+        setTeacherBand(pickedBandId, pickedUnitId);
+        playSfx('click', ctx.state.settings.sound);
+        renderTeacherView(container, ctx, { rebuild: true });
+        ctx.refreshChrome();
+      },
+    });
+  });
+
+  const stepUnit = (delta) => {
+    const curId = student.unitId !== 'ALL' ? student.unitId : ui.activePlanUnitId || band.units[0]?.id;
+    const curIdx = Math.max(0, band.units.findIndex((u) => u.id === curId));
+    const nextUnit = band.units[(curIdx + delta + band.units.length) % band.units.length];
+    if (!nextUnit) return;
+    student.unitId = nextUnit.id;
+    ui.activePlanUnitId = nextUnit.id;
+    resetPlanSlidesForUnit(nextUnit.id);
+    saveTeacherStore(store);
+    playSfx('click', ctx.state.settings.sound);
+    renderTeacherView(container, ctx, { rebuild: true });
+    ctx.refreshChrome();
+  };
+
+  ctx.topbarContextEl.querySelector('#prevUnitBtn')?.addEventListener('click', () => stepUnit(-1));
+  ctx.topbarContextEl.querySelector('#nextUnitBtn')?.addEventListener('click', () => stepUnit(1));
+
+  ctx.topbarClassroomActionsEl.querySelector('#quickStarBtn')?.addEventListener('click', () => {
+    student.stars += 1;
+    saveTeacherStore(store);
+    playSfx('success', ctx.state.settings.sound);
+    const valEl = document.getElementById('topbarStarVal');
+    if (valEl) valEl.textContent = `⭐ ${student.stars}`;
+    const dStar = document.getElementById('drawerStarDisplay');
+    if (dStar) dStar.textContent = `⭐ ${student.stars}`;
+    ctx.notify(`⭐ ${student.name} +1 Yıldız kazandı!`, 'xp');
+  });
+
+  ctx.topbarClassroomActionsEl.querySelector('#openClassroomDrawerBtn')?.addEventListener('click', () => {
+    ui.drawerOpen = true;
+    playSfx('click', ctx.state.settings.sound);
+    openOrRefreshDrawer(container, ctx, band, student);
+  });
+
+  if (ui.timerRunning && !ui.timerIntervalId) {
+    startTimerLoop(ctx);
+  }
+}
+
+function openOrRefreshDrawer(container, ctx, band, student) {
+  const closeFn = () => {
+    ui.drawerOpen = false;
+    ctx.closeDrawer();
+  };
+
+  renderClassroomDrawer({
+    drawerEl: ctx.drawerEl,
+    drawerBackdropEl: ctx.drawerBackdropEl,
+    store,
+    band,
+    student,
+    ui,
+    formatTimer,
+    getAllCardsForBand,
+    onClose: closeFn,
+    onSelectStudent: (id) => {
+      store.activeStudentId = id;
+      saveTeacherStore(store);
+      ui.showAddStudentForm = false;
+      playSfx('click', ctx.state.settings.sound);
+      renderTeacherView(container, ctx, { rebuild: true });
+      ctx.refreshChrome();
+    },
+    onToggleAddStudent: () => {
+      ui.showAddStudentForm = !ui.showAddStudentForm;
+      openOrRefreshDrawer(container, ctx, band, student);
+    },
+    onCreateStudent: ({ name, bandId }) => {
+      const created = addStudentProfile(store, { name, bandId });
+      ui.showAddStudentForm = false;
+      playSfx('success', ctx.state.settings.sound);
+      ctx.notify(`👤 “${created.name}” oluşturuldu!`, 'xp');
+      renderTeacherView(container, ctx, { rebuild: true });
+      ctx.refreshChrome();
+    },
+    onDeleteStudent: () => {
+      if (!window.confirm(`“${student.name}” profili ve ders geçmişi silinsin mi?`)) return;
+      deleteStudentProfile(store, student.id);
+      ui.showAddStudentForm = false;
+      renderTeacherView(container, ctx, { rebuild: true });
+      ctx.refreshChrome();
+    },
+    onAddStar: (n) => {
+      student.stars += n;
+      saveTeacherStore(store);
+      playSfx(n >= 3 ? 'combo' : 'success', ctx.state.settings.sound);
+      const valEl = document.getElementById('topbarStarVal');
+      if (valEl) valEl.textContent = `⭐ ${student.stars}`;
+      const dStar = document.getElementById('drawerStarDisplay');
+      if (dStar) dStar.textContent = `⭐ ${student.stars}`;
+      ctx.notify(`⭐ ${student.name} +${n} Yıldız!`, 'xp');
+    },
+    onToggleTimer: () => {
+      if (ui.timerRunning) stopTimer();
+      else {
+        ui.timerRunning = true;
+        startTimerLoop(ctx);
+      }
+      openOrRefreshDrawer(container, ctx, band, student);
+    },
+    onResetTimer: () => {
+      stopTimer();
+      ui.timerPresetMin = ui.timerPresetMin === 40 ? 50 : 40;
+      ui.timerSecondsLeft = ui.timerPresetMin * 60;
+      ctx.notify(`⏱ Ders sayacı ${ui.timerPresetMin} dakikaya ayarlandı.`);
+      openOrRefreshDrawer(container, ctx, band, student);
+    },
+    onHomeworkChange: (val) => {
+      student.homeworkText = val;
+      saveTeacherStore(store);
+    },
+    onNoteChange: (val) => {
+      student.teacherNotes = val;
+      saveTeacherStore(store);
+    },
+    onQuickHomework: (text) => {
+      if (!text) return;
+      student.homeworkText = student.homeworkText ? `${student.homeworkText}\n• ${text}` : `• ${text}`;
+      saveTeacherStore(store);
+      openOrRefreshDrawer(container, ctx, band, student);
+    },
+    onCopyReport: async () => {
+      const allCards = getAllCardsForBand(band, student);
+      const knownCount = allCards.filter((c) => student.knownCardIds.includes(c.id)).length;
+      const retryWords = allCards.filter((c) => student.retryCardIds.includes(c.id)).map((c) => `${c.en} (${c.tr})`);
+      const solvedExCount = band.exercises.filter((e) => student.solvedExerciseIds.includes(e.id)).length;
+      const solvedBCount = band.builders.filter((b) => student.solvedBuilderIds.includes(b.id)).length;
+      const today = new Date().toLocaleDateString('tr-TR');
+
+      const lines = [
+        `📘 İngilizce Ders Özeti (${today})`,
+        `👤 Öğrenci: ${student.name || 'Belirtilmedi'}`,
+        `🎓 Seviye: ${band.title}`,
+        `⭐ Kazanılan Yıldız: ${student.stars}`,
+        `✅ Bilinen Kelime: ${knownCount} | 🧩 Cümle: ${solvedBCount} | 🎲 Test: ${solvedExCount}`,
+        retryWords.length ? `🔁 Tekrar Edilecekler: ${retryWords.join(', ')}` : '🌟 Çalışılan tüm kelimeler pekiştirildi!',
+        student.homeworkText ? `📝 Ev Ödevi:\n${student.homeworkText}` : '',
+        student.teacherNotes ? `💬 Ders Notu:\n${student.teacherNotes}` : '',
+      ].filter(Boolean);
+
+      const reportText = lines.join('\n');
+      try {
+        await navigator.clipboard.writeText(reportText);
+        playSfx('success', ctx.state.settings.sound);
+        ctx.notify("📋 Ders özeti panoya kopyalandı! WhatsApp'a yapıştırabilirsin.", 'badge');
+      } catch {
+        window.prompt('Özeti kopyala:', reportText);
+      }
+    },
+    onPrintWorksheet: () => triggerWorksheetPrint(band, student, ctx.notify),
+    onSaveHistory: () => {
+      const allCards = getAllCardsForBand(band, student);
+      const retryWords = allCards.filter((c) => student.retryCardIds.includes(c.id)).map((c) => c.en);
+      student.lessonHistory.unshift({
+        id: `log-${Date.now()}`,
+        date: new Date().toLocaleDateString('tr-TR'),
+        bandLabel: `${band.shortLabel} (${band.cefr})`,
+        stars: student.stars,
+        masteredCount: allCards.filter((c) => student.knownCardIds.includes(c.id)).length,
+        solvedCount: band.exercises.filter((e) => student.solvedExerciseIds.includes(e.id)).length,
+        retryWords,
+        homework: student.homeworkText,
+        notes: student.teacherNotes,
+      });
+      saveTeacherStore(store);
+      playSfx('success', ctx.state.settings.sound);
+      ctx.notify(`💾 ${student.name} dersi geçmişe kaydedildi!`, 'xp');
+      openOrRefreshDrawer(container, ctx, band, student);
+    },
+    onResetLesson: () => {
+      if (!window.confirm(`${student.name} için bugünkü yıldızlar ve tekrar listesi sıfırlanacak (geçmiş & özel kartlar korunur). Devam edilsin mi?`)) return;
+      resetStudentLesson(store);
+      renderTeacherView(container, ctx, { rebuild: true });
+      ctx.refreshChrome();
+      ctx.notify('✨ Yeni ders için temizlendi!');
+    },
+    onDeleteLog: (logId) => {
+      student.lessonHistory = student.lessonHistory.filter((h) => h.id !== logId);
+      saveTeacherStore(store);
+      openOrRefreshDrawer(container, ctx, band, student);
+    },
+  });
+}
+
+function startTimerLoop(ctx) {
+  if (ui.timerIntervalId) clearInterval(ui.timerIntervalId);
+  ui.timerIntervalId = setInterval(() => {
+    if (ui.timerSecondsLeft > 0) {
+      ui.timerSecondsLeft -= 1;
+      const el = document.getElementById('drawerTimerReadout');
+      if (el) el.textContent = `⏱ ${formatTimer(ui.timerSecondsLeft)}`;
+      if (ui.timerSecondsLeft === 0) {
+        stopTimer();
+        playSfx('combo', ctx.state.settings.sound);
+        ctx.notify('⏱ Ders süresi tamamlandı!', 'badge');
+      }
+    }
+  }, 1000);
+}
+
+function triggerWorksheetPrint(band, student, notify) {
+  const unit = band.units.find((u) => u.id === (student.unitId !== 'ALL' ? student.unitId : ui.activePlanUnitId)) || band.units[0];
+  const allCards = getAllCardsForBand(band, student);
+  const unitCards = unit ? allCards.filter((c) => c.unitId === unit.id || c.unitId === 'custom') : [];
+  const cards = unitCards.length ? unitCards : filterByUnit(allCards, student);
+  const unitEx = unit ? band.exercises.filter((e) => e.unitId === unit.id) : [];
+  const exercises = unitEx.length ? unitEx : filterByUnit(band.exercises, student);
+  const unitB = unit ? band.builders.filter((b) => b.unitId === unit.id) : [];
+  const builders = unitB.length ? unitB : filterByUnit(band.builders, student);
+  const retryCards = allCards.filter((c) => student.retryCardIds.includes(c.id));
+  const ok = openPrintableWorksheet({ student, band, unit, cards, exercises, builders, retryCards });
+  if (!ok) notify('⚠️ Tarayıcı açılır pencereyi engelledi; lütfen izin ver.');
 }
 
 function renderActiveTab(band, student) {
@@ -308,9 +412,7 @@ function renderActiveTab(band, student) {
     return renderPlanTab({
       band,
       student,
-      store,
       activePlanUnitId: ui.activePlanUnitId,
-      revealedCcqs: ui.revealedCcqs,
       getAllCardsForBand,
     });
   }
@@ -318,448 +420,22 @@ function renderActiveTab(band, student) {
     return renderVocabStudioTab({
       band,
       student,
-      store,
       getAllCardsForBand,
       filterByUnit,
     });
   }
-  if (ui.tab === 'cards') return renderCardsTab(band, student);
-  if (ui.tab === 'builder') return renderBuilderTab(band, student);
-  if (ui.tab === 'quiz') return renderQuizTab(band, student);
+  if (ui.tab === 'practice') {
+    return renderPracticeTab({
+      band,
+      student,
+      filterByUnit,
+    });
+  }
   if (ui.tab === 'speaking') return renderSpeakingTab(band, student);
-  if (ui.tab === 'board') return renderWhiteboardTab(band, student);
-  return renderReportTab(band, student);
+  return renderWhiteboardTab();
 }
 
-/* ==================== TAB 3: LIVE CARDS + WORDWALL MATCH + CUSTOM CARDS ==================== */
-function renderCardsTab(band, student) {
-  const unitCardsAll = filterByUnit(getAllCardsForBand(band, student), student);
-  const retryCount = unitCardsAll.filter((c) => student.retryCardIds.includes(c.id)).length;
-
-  const subToolbar = `
-    <div class="flex-between mb-16">
-      <div class="flex-row">
-        <button type="button" class="pill-btn ${ui.cardSubMode === 'flip' ? 'btn-soft' : ''}" data-csub="flip">🃏 3D Kartlar</button>
-        <button type="button" class="pill-btn ${ui.cardSubMode === 'match' ? 'btn-soft' : ''}" data-csub="match">⚡ Eşleştirme Oyunu</button>
-        <button type="button" class="pill-btn ${ui.cardSubMode === 'add' ? 'btn-soft' : ''}" data-csub="add">＋ Özel Kart Ekle (${student.customCards.length})</button>
-      </div>
-      ${
-        ui.cardSubMode === 'flip'
-          ? `
-        <div class="flex-row">
-          <button type="button" class="pill-btn ${ui.cardRetryOnly ? 'btn-soft' : ''}" id="tCardRetryOnlyBtn">🔁 Tekrar (${retryCount})</button>
-          <button type="button" class="btn btn-secondary btn-sm" id="tShuffleCardsBtn">🔀 Karıştır</button>
-          <button type="button" class="btn btn-secondary btn-sm" id="tNextCardBtn">Atla →</button>
-        </div>
-      `
-          : ''
-      }
-    </div>
-  `;
-
-  if (ui.cardSubMode === 'match') {
-    return `
-      <div class="study-stage">
-        ${subToolbar}
-        <div class="panel">
-          <div class="panel-header">
-            <div>
-              <h3 class="panel-title">⚡ Eşleştirme Oyunu</h3>
-              <span class="small muted">6 İngilizce kelimeyi Türkçe anlamlarıyla eşleştir!</span>
-            </div>
-            <button type="button" class="btn btn-secondary btn-sm" id="tRestartMatchBtn">↻ Yeni 6 Çift</button>
-          </div>
-          ${
-            ui.matchDone
-              ? `
-            <div style="text-align:center;padding:34px 16px;">
-              <div style="font-size:2.6rem;">🏆</div>
-              <h3 style="margin:8px 0 4px;">Tebrikler ${esc(student.name)}! (+3 🌟)</h3>
-              <p class="muted small">Tüm 6 kelime çiftini hatasız eşleştirdin!</p>
-              <button type="button" class="btn btn-primary mt-12" id="tPlayMatchAgainBtn">⚡ Yeni Tur Başlat</button>
-            </div>
-          `
-              : `
-            <div class="match-grid">
-              ${ui.matchTiles
-                .map((t, i) => {
-                  const isMatched = ui.matchSolved.has(t.pairId);
-                  const isSel = ui.matchSelected === i;
-                  const isWrong = ui.matchWrong.includes(i);
-                  return `
-                    <button type="button" class="match-tile ${isMatched ? 'matched' : ''} ${isSel ? 'selected' : ''} ${isWrong ? 'wrong' : ''}" data-tmtile="${i}">
-                      ${t.emoji ? `<span style="font-size:1.4rem;">${t.emoji}</span>` : ''}
-                      <span>${esc(t.text)}</span>
-                    </button>
-                  `;
-                })
-                .join('')}
-            </div>
-          `
-          }
-        </div>
-      </div>
-    `;
-  }
-
-  if (ui.cardSubMode === 'add') {
-    return `
-      <div class="study-stage">
-        ${subToolbar}
-        <div class="panel mb-16">
-          <div class="panel-header">
-            <h3 class="panel-title">＋ Özel Kelime Kartı Ekle</h3>
-            <span class="tag-chip accent">Kartlar & Eşleştirme Oyununa Anında Eklenir</span>
-          </div>
-          <form id="teacherAddCardForm" style="display:flex;flex-direction:column;gap:12px;">
-            <div class="flex-row">
-              <input class="text-input" name="emoji" value="⭐" style="width:70px;text-align:center;" aria-label="Emoji" />
-              <input class="text-input" name="en" placeholder="İngilizce kelime / kalıp (ör. library)" required style="flex:1 1 160px;" />
-              <input class="text-input" name="tr" placeholder="Türkçe anlamı (ör. kütüphane)" required style="flex:1 1 160px;" />
-            </div>
-            <input class="text-input" name="example" placeholder="Örnek İngilizce cümle (opsiyonel)" />
-            <button type="submit" class="btn btn-primary">＋ Özel Kartı Ekle</button>
-          </form>
-        </div>
-
-        <div class="panel">
-          <h4 style="margin:0 0 12px;">Özel Eklenen Kartlar (${student.customCards.length})</h4>
-          ${
-            student.customCards.length === 0
-              ? `<div class="small muted">Henüz özel kart eklenmedi. Yeni kelimeler ekleyip kartlarda ve eşleştirme oyununda çalışabilirsin.</div>`
-              : `
-            <div class="vocab-list-grid">
-              ${student.customCards
-                .map(
-                  (c) => `
-                <div class="vocab-row-card">
-                  <div class="flex-between">
-                    <strong>${c.emoji} ${esc(c.en)} — ${esc(c.tr)}</strong>
-                    <button type="button" class="btn btn-danger-soft btn-sm" data-del-tcard="${esc(c.id)}">Sil</button>
-                  </div>
-                  ${c.example ? `<div class="small muted">${esc(c.example)}</div>` : ''}
-                </div>
-              `
-                )
-                .join('')}
-            </div>
-          `
-          }
-        </div>
-      </div>
-    `;
-  }
-
-  // 3D Flashcards sub-mode
-  const total = ui.cardDeck.length;
-  const card = ui.cardDeck[ui.cardIdx];
-
-  if (!card) {
-    return `
-      <div class="study-stage">
-        ${subToolbar}
-        <div class="panel" style="text-align:center;padding:42px 20px;">
-          <div style="font-size:2.4rem;">🌟</div>
-          <h3 style="margin:8px 0 6px;">${ui.cardRetryOnly ? 'Tekrar listesi tertemiz!' : 'Bu filtrede kart bulunamadı.'}</h3>
-          <button type="button" class="btn btn-primary mt-12" id="tShowAllCardsFallback">Tüm Kartları Göster</button>
-        </div>
-      </div>
-    `;
-  }
-
-  const pct = Math.round(((ui.cardIdx + 1) / total) * 100);
-  const unitObj = band.units.find((u) => u.id === card.unitId);
-  const isKnown = student.knownCardIds.includes(card.id);
-  const isRetry = student.retryCardIds.includes(card.id);
-
-  return `
-    <div class="study-stage">
-      ${subToolbar}
-
-      <div class="session-bar">
-        <span class="small muted" style="font-weight:700;">Kart ${ui.cardIdx + 1} / ${total}</span>
-        <div class="session-progress-track"><div class="session-progress-fill" style="width:${pct}%"></div></div>
-        ${isKnown ? '<span class="tag-chip" style="color:var(--success);border-color:var(--success);">✓ Bilindi</span>' : isRetry ? '<span class="tag-chip" style="color:var(--warning);border-color:var(--warning);">🔁 Tekrar</span>' : ''}
-      </div>
-
-      <div class="flip-scene">
-        <div class="flip-card ${ui.cardFlipped ? 'is-flipped' : ''}" id="tFlipCard">
-          <div class="flip-face front">
-            <div class="card-meta-row">
-              <div class="card-meta-left">
-                <span class="level-badge ${band.colorClass}">${esc(band.shortLabel)} · ${esc(band.cefr)}</span>
-                ${unitObj ? `<span class="tag-chip">${unitObj.emoji} ${esc(unitObj.trTitle)}</span>` : '<span class="tag-chip accent">⭐ Özel Kart</span>'}
-              </div>
-              <span class="small muted">Ön Yüz</span>
-            </div>
-
-            <div class="card-center-body">
-              <div class="teacher-card-emoji">${card.emoji}</div>
-              <div class="card-direction-label">🇹🇷 BUNUN İNGİLİZCESİ NEDİR?</div>
-              <p class="card-main-text" style="font-size:1.85rem;">${esc(card.tr)}</p>
-            </div>
-
-            <div class="card-footer-hint">
-              <span>Cevabı görmek için karta dokun</span>
-            </div>
-          </div>
-
-          <div class="flip-face back">
-            <div class="card-meta-row">
-              <div class="card-meta-left">
-                <span class="level-badge ${band.colorClass}">${esc(band.shortLabel)}</span>
-                ${unitObj ? `<span class="tag-chip">${unitObj.emoji} ${esc(unitObj.title)}</span>` : ''}
-              </div>
-              <span class="small muted">Arka Yüz</span>
-            </div>
-
-            <div class="card-center-body" style="padding:12px 0;">
-              <div style="font-size:2.4rem;margin-bottom:6px;">${card.emoji}</div>
-              <h2 class="card-main-word">${esc(card.en)}</h2>
-              <div style="font-weight:700;color:var(--primary);margin-bottom:12px;">${esc(card.tr)}</div>
-
-              <div class="grammar-insight" style="text-align:left;">
-                <strong class="small muted">ÖRNEK CÜMLE</strong>
-                <div style="font-family:var(--font-serif);font-size:1.22rem;font-weight:600;margin-top:4px;">“${esc(card.example || card.en)}”</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="teacher-card-actions">
-        <button type="button" class="btn btn-secondary" id="tFlipCardBtn">↻ Kartı Çevir</button>
-        <button type="button" class="btn btn-danger-soft" id="tMarkRetryBtn">🔁 Tekrar Et</button>
-        <button type="button" class="btn btn-success" id="tMarkKnownBtn">✅ Bildim (+1 ⭐)</button>
-      </div>
-    </div>
-  `;
-}
-
-/* ==================== TAB 3: SENTENCE BUILDER BOARD ==================== */
-function renderBuilderTab(band, student) {
-  const total = ui.builderDeck.length;
-  const card = ui.builderDeck[ui.builderIdx];
-  if (!card) return `<div class="panel">Bu ünite için cümle tahtası kartı bulunamadı.</div>`;
-
-  const pct = Math.round(((ui.builderIdx + 1) / total) * 100);
-  const unitObj = band.units.find((u) => u.id === card.unitId);
-
-  return `
-    <div class="study-stage">
-      <div class="session-bar">
-        <span class="small muted" style="font-weight:700;">Cümle Tahtası ${ui.builderIdx + 1} / ${total}</span>
-        <div class="session-progress-track"><div class="session-progress-fill" style="width:${pct}%"></div></div>
-        <button type="button" class="btn btn-secondary btn-sm" id="tNextBuilderSkip">Sonraki →</button>
-      </div>
-
-      <div class="translation-card">
-        <div class="card-meta-row">
-          <div class="card-meta-left">
-            <span class="level-badge ${band.colorClass}">${esc(band.shortLabel)} · ${esc(band.cefr)}</span>
-            ${unitObj ? `<span class="tag-chip">${unitObj.emoji} ${esc(unitObj.trTitle)}</span>` : ''}
-          </div>
-          <span class="small muted">Kelimelere dokunarak doğru sıraya diz</span>
-        </div>
-
-        <div class="prompt-sentence-box">
-          <div class="card-direction-label">🇹🇷 BU CÜMLEYİ İNGİLİZCE KUR</div>
-          <p class="prompt-sentence">${esc(card.tr)}</p>
-        </div>
-
-        <div class="small muted" style="font-weight:700;margin-bottom:6px;">Cümle Tahtası:</div>
-        <div class="tile-dropzone">
-          ${
-            ui.builderPlaced.length
-              ? ui.builderPlaced
-                  .map((t, i) => `<button type="button" class="word-tile placed" data-tb-remove="${i}">${esc(t.text)}</button>`)
-                  .join('')
-              : '<span class="muted small">Aşağıdaki kelime kartlarına sırayla tıkla...</span>'
-          }
-        </div>
-
-        <div class="tile-bank">
-          ${ui.builderPool
-            .map((t, i) => `<button type="button" class="word-tile" data-tb-pick="${i}">${esc(t.text)}</button>`)
-            .join('')}
-        </div>
-
-        <div class="flex-between mt-18">
-          <div class="flex-row">
-            <button type="button" class="btn btn-secondary btn-sm" id="tBuilderClearBtn">↺ Sıfırla</button>
-            ${
-              !ui.builderEval
-                ? `<button type="button" class="btn btn-soft btn-sm" id="tBuilderAssistBtn">💡 Sonraki Kelimeyi Koy</button>`
-                : ''
-            }
-          </div>
-          ${
-            !ui.builderEval
-              ? `<button type="button" class="btn btn-primary" id="tBuilderCheckBtn" ${ui.builderPlaced.length === 0 ? 'disabled' : ''}>Kontrol Et (+2 ⭐)</button>`
-              : `<button type="button" class="btn btn-primary" id="tBuilderNextBtn">Sonraki Cümle →</button>`
-          }
-        </div>
-
-        ${
-          ui.builderEval
-            ? `
-          <div class="diff-result-panel ${ui.builderEval.tier}">
-            <div class="diff-header">
-              <strong>${ui.builderEval.score >= 95 ? '🎉 Harika! Tam doğru dizilim (+2 ⭐)' : '💡 Doğru sıraya birlikte bakalım:'}</strong>
-              <span class="diff-score-badge">%${ui.builderEval.score}</span>
-            </div>
-            <div style="font-family:var(--font-serif);font-size:1.25rem;font-weight:700;margin:8px 0;">${esc(card.en)}</div>
-            <div class="grammar-insight"><strong>🖍️ Kural:</strong> ${esc(card.tip)}</div>
-          </div>
-        `
-            : ''
-        }
-      </div>
-    </div>
-  `;
-}
-
-/* ==================== TAB 4: MYSTERY BOX GAME & WORKSHEET ==================== */
-function renderQuizTab(band, student) {
-  const list = filterByUnit(band.exercises, student);
-  const solvedCount = list.filter((x) => student.solvedExerciseIds.includes(x.id)).length;
-
-  const headerBar = `
-    <div class="flex-between mb-16">
-      <div class="flex-row">
-        <button type="button" class="pill-btn ${ui.quizSubMode === 'boxes' ? 'btn-soft' : ''}" data-qsub="boxes">🎲 Kutu Açma Oyunu</button>
-        <button type="button" class="pill-btn ${ui.quizSubMode === 'list' ? 'btn-soft' : ''}" data-qsub="list">✏️ Sıralı Alıştırma</button>
-      </div>
-      <span class="tag-chip accent">Çözülen: ${solvedCount} / ${list.length}</span>
-    </div>
-  `;
-
-  if (!list.length) return `${headerBar}<div class="panel">Bu filtrede soru bulunamadı.</div>`;
-
-  if (ui.quizSubMode === 'boxes') {
-    const activeEx = list.find((x) => x.id === ui.activeBoxId) || null;
-    return `
-      <div class="study-stage">
-        ${headerBar}
-        ${
-          activeEx
-            ? renderSingleExerciseCard(activeEx, band, {
-                rewardStars: ui.boxRewards[activeEx.id] || 1,
-                isBoxModal: true,
-              })
-            : `
-          <div class="panel">
-            <div class="panel-header">
-              <div>
-                <h3 class="panel-title">🎲 Gizemli Kutu Oyunu — Bir Kutu Seç!</h3>
-                <span class="small muted">Her kutunun arkasında ${esc(band.shortLabel)} seviyesinde bir soru ve sürpriz ⭐ yıldız ödülü saklı.</span>
-              </div>
-              <button type="button" class="btn btn-secondary btn-sm" id="resetBoxesBtn">↻ Kutuları Yenile</button>
-            </div>
-
-            <div class="mystery-box-grid">
-              ${list
-                .map((ex, i) => {
-                  const solved = student.solvedExerciseIds.includes(ex.id);
-                  const reward = ui.boxRewards[ex.id] || 1;
-                  return `
-                    <button type="button" class="mystery-box ${solved ? 'solved' : ''}" data-open-box="${esc(ex.id)}">
-                      <span class="mystery-num">${solved ? '✓' : i + 1}</span>
-                      <span class="mystery-sub">${solved ? `+${reward} ⭐` : 'Aç!'}</span>
-                    </button>
-                  `;
-                })
-                .join('')}
-            </div>
-          </div>
-        `
-        }
-      </div>
-    `;
-  }
-
-  const item = list[ui.quizIdx % list.length];
-  return `
-    <div class="study-stage">
-      ${headerBar}
-      <div class="session-bar">
-        <span class="small muted" style="font-weight:700;">Soru ${(ui.quizIdx % list.length) + 1} / ${list.length}</span>
-        <div class="session-progress-track"><div class="session-progress-fill" style="width:${Math.round((((ui.quizIdx % list.length) + 1) / list.length) * 100)}%"></div></div>
-        <button type="button" class="btn btn-secondary btn-sm" id="tQuizNextBtn">Sonraki →</button>
-      </div>
-      ${renderSingleExerciseCard(item, band, { rewardStars: 1, isBoxModal: false })}
-    </div>
-  `;
-}
-
-function renderSingleExerciseCard(item, band, { rewardStars, isBoxModal }) {
-  const unitObj = band.units.find((u) => u.id === item.unitId);
-  const answered = ui.quizPicked !== null;
-  const isCorrect = ui.quizPicked === item.answer;
-
-  return `
-    <div class="translation-card">
-      <div class="card-meta-row">
-        <div class="card-meta-left">
-          <span class="level-badge ${band.colorClass}">${esc(band.shortLabel)}</span>
-          ${unitObj ? `<span class="tag-chip">${unitObj.emoji} ${esc(unitObj.trTitle)}</span>` : ''}
-          <span class="combo-pill">${rewardStars === 3 ? '🌟 ALTIN KUTU (+3 ⭐)' : rewardStars === 2 ? '✨ BONUS (+2 ⭐)' : '⭐ +1 Yıldız'}</span>
-        </div>
-        ${isBoxModal ? `<button type="button" class="btn btn-secondary btn-sm" id="backToBoxesBtn">← Kutulara Dön</button>` : ''}
-      </div>
-
-      <div class="prompt-sentence-box">
-        <div class="card-direction-label">DOĞRU SEÇENEĞİ BUL</div>
-        <p class="prompt-sentence">${esc(item.prompt)}</p>
-      </div>
-
-      <div class="choice-grid">
-        ${item.options
-          .map((opt, i) => {
-            let cls = '';
-            if (answered) {
-              if (opt === item.answer) cls = 'correct';
-              else if (opt === ui.quizPicked) cls = 'wrong';
-            }
-            return `
-              <button type="button" class="choice-btn ${cls}" data-tq-opt="${esc(opt)}" ${answered ? 'disabled' : ''}>
-                <span class="kbd">${String.fromCharCode(65 + i)}</span>
-                <span>${esc(opt)}</span>
-              </button>
-            `;
-          })
-          .join('')}
-      </div>
-
-      ${
-        answered
-          ? `
-        <div class="diff-result-panel ${isCorrect ? 'perfect' : 'miss'}">
-          <div class="flex-between">
-            <strong>${isCorrect ? `✅ Süper! +${rewardStars} ⭐ kazandın!` : `❌ Doğru cevap: “${esc(item.answer)}”`}</strong>
-            ${
-              isBoxModal
-                ? `<button type="button" class="btn btn-primary btn-sm" id="backToBoxesDoneBtn">🎲 Yeni Kutu Seç</button>`
-                : `<button type="button" class="btn btn-primary btn-sm" id="tQuizNextDoneBtn">Sonraki Soru →</button>`
-            }
-          </div>
-          <div class="grammar-insight"><strong>🖍️ Açıklama:</strong> ${esc(item.rule)}</div>
-        </div>
-      `
-          : `
-        <div class="mt-12 flex-between">
-          <button type="button" class="btn btn-secondary btn-sm" id="tToggleRuleHintBtn">
-            ${ui.quizShowRule ? '🙈 İpucunu Gizle' : '💡 Kural İpucu Göster'}
-          </button>
-        </div>
-        ${ui.quizShowRule ? `<div class="hint-box"><strong>İpucu:</strong> ${esc(item.rule)}</div>` : ''}
-      `
-      }
-    </div>
-  `;
-}
-
-/* ==================== TAB 5: SPEAKING & PROMPT SPINNER ==================== */
+/* ==================== TAB 4: SPEAKING & PROMPT SPINNER ==================== */
 function renderSpeakingTab(band, student) {
   const roleplays = filterByUnit(band.roleplays, student);
 
@@ -833,8 +509,8 @@ function renderSpeakingTab(band, student) {
   `;
 }
 
-/* ==================== TAB 6: INTERACTIVE CANVAS WHITEBOARD ==================== */
-function renderWhiteboardTab(band, student) {
+/* ==================== TAB 5: FULL-CANVAS WHITEBOARD ==================== */
+function renderWhiteboardTab() {
   const colors = [
     { hex: '#161B26', name: 'Mürekkep' },
     { hex: '#185E4E', name: 'Çam Yeşili' },
@@ -870,9 +546,9 @@ function renderWhiteboardTab(band, student) {
         <div class="flex-row">
           <select class="select-input" id="wbTemplateSelect" aria-label="Tahta şablonu" style="padding:6px 10px;min-height:36px;">
             <option value="blank" ${ui.wbTemplate === 'blank' ? 'selected' : ''}>📄 Boş Tahta</option>
-            <option value="timeline" ${ui.wbTemplate === 'timeline' ? 'selected' : ''}>⏳ Zaman Çizelgesi (Past · Now · Future)</option>
+            <option value="timeline" ${ui.wbTemplate === 'timeline' ? 'selected' : ''}>⏳ Zaman Çizelgesi</option>
             <option value="compare" ${ui.wbTemplate === 'compare' ? 'selected' : ''}>⚖️ 2 Sütun Karşılaştırma</option>
-            <option value="prepositions" ${ui.wbTemplate === 'prepositions' ? 'selected' : ''}>📦 Yer Edatları Kutusu (in/on/under)</option>
+            <option value="prepositions" ${ui.wbTemplate === 'prepositions' ? 'selected' : ''}>📦 Yer Edatları (in/on/under)</option>
           </select>
           <button type="button" class="btn btn-secondary btn-sm" id="wbUndoBtn">↶ Geri Al</button>
           <button type="button" class="btn btn-danger-soft btn-sm" id="wbClearBtn">🗑 Temizle</button>
@@ -880,12 +556,12 @@ function renderWhiteboardTab(band, student) {
       </div>
 
       <form id="wbStampForm" class="flex-row mb-16" style="margin-top:10px;">
-        <input type="text" class="text-input" id="wbStampInput" placeholder="Tahtaya net metin veya cümle yazıp ekle (ör. She plays football.)" style="flex:1 1 220px;" />
+        <input type="text" class="text-input" id="wbStampInput" placeholder="Tahtaya metin ekle (ör. She plays football.)" style="flex:1 1 220px;" />
         <button type="submit" class="btn btn-soft btn-sm">＋ Tahtaya Yaz</button>
       </form>
 
       <div class="wb-canvas-wrap">
-        <canvas id="teacherWhiteboardCanvas" width="960" height="460"></canvas>
+        <canvas id="teacherWhiteboardCanvas" width="960" height="480"></canvas>
       </div>
     </section>
   `;
@@ -896,12 +572,10 @@ function redrawWhiteboard(canvas) {
   const w = canvas.width;
   const h = canvas.height;
 
-  // Clean off-white paper canvas
   ctx2d.clearRect(0, 0, w, h);
   ctx2d.fillStyle = '#FFFDF9';
   ctx2d.fillRect(0, 0, w, h);
 
-  // Subtle dot grid
   ctx2d.fillStyle = '#E5E0D5';
   for (let gx = 24; gx < w; gx += 28) {
     for (let gy = 24; gy < h; gy += 28) {
@@ -909,7 +583,6 @@ function redrawWhiteboard(canvas) {
     }
   }
 
-  // ESL Templates
   ctx2d.save();
   ctx2d.strokeStyle = '#94A3B8';
   ctx2d.fillStyle = '#334155';
@@ -922,7 +595,6 @@ function redrawWhiteboard(canvas) {
     ctx2d.moveTo(60, midY);
     ctx2d.lineTo(w - 60, midY);
     ctx2d.stroke();
-    // Arrowhead
     ctx2d.beginPath();
     ctx2d.moveTo(w - 75, midY - 10);
     ctx2d.lineTo(w - 58, midY);
@@ -950,7 +622,7 @@ function redrawWhiteboard(canvas) {
     ctx2d.stroke();
     ctx2d.textAlign = 'center';
     ctx2d.fillText('✅ DOĞRU / DO', w * 0.25, 64);
-    ctx2d.fillText('❌ YANLIŞ / DON\'T', w * 0.75, 64);
+    ctx2d.fillText("❌ YANLIŞ / DON'T", w * 0.75, 64);
   } else if (ui.wbTemplate === 'prepositions') {
     const bx = w / 2 - 90;
     const by = h / 2 - 60;
@@ -968,7 +640,6 @@ function redrawWhiteboard(canvas) {
   }
   ctx2d.restore();
 
-  // Text Stamps
   ui.wbStamps.forEach((st) => {
     ctx2d.save();
     ctx2d.font = '700 22px "Plus Jakarta Sans", sans-serif';
@@ -977,7 +648,6 @@ function redrawWhiteboard(canvas) {
     ctx2d.restore();
   });
 
-  // Freehand Strokes
   ui.wbStrokes.forEach((stroke) => {
     if (!stroke.points.length) return;
     ctx2d.save();
@@ -1004,292 +674,39 @@ function redrawWhiteboard(canvas) {
   });
 }
 
-/* ==================== TAB 7: SESSION REPORT, PDF & HOMEWORK ==================== */
-function renderReportTab(band, student) {
-  const allCards = getAllCardsForBand(band, student);
-  const knownCards = allCards.filter((c) => student.knownCardIds.includes(c.id));
-  const retryCards = allCards.filter((c) => student.retryCardIds.includes(c.id));
-  const solvedEx = band.exercises.filter((e) => student.solvedExerciseIds.includes(e.id));
-  const solvedBuilders = band.builders.filter((b) => student.solvedBuilderIds.includes(b.id));
-
-  const quickHomework = [
-    'Tekrar listesindeki kelimeleri 1\'er İngilizce cümle içinde kullan.',
-    'Bugünkü ünitenin 5 kelimesini deftere yazıp anlamlarını kapatarak tekrar et.',
-    'Derste yaptığımız rol yapma diyaloğunu 4 satır yazılı olarak tamamla.',
-    'Bugünkü gramer tahtası kalıbıyla kendi hayatından 3 cümle kur.'
-  ];
-
-  return `
-    <div class="grid-2 mb-16">
-      <section class="panel">
-        <div class="panel-header">
-          <h3 class="panel-title">📊 ${esc(student.name)} — Bugünkü Ders Özeti</h3>
-          <span class="level-badge ${band.colorClass}">${esc(band.shortLabel)} · ${esc(band.cefr)}</span>
-        </div>
-
-        <div class="grid-2" style="gap:10px;margin-bottom:16px;">
-          <div class="stat-tile">
-            <div class="stat-tile-label">Kazanılan Yıldız</div>
-            <div class="stat-tile-value">⭐ ${student.stars}</div>
-          </div>
-          <div class="stat-tile">
-            <div class="stat-tile-label">Bilinen Kartlar</div>
-            <div class="stat-tile-value">✅ ${knownCards.length}</div>
-          </div>
-          <div class="stat-tile">
-            <div class="stat-tile-label">Çözülen Test / Kutu</div>
-            <div class="stat-tile-value">🎲 ${solvedEx.length}</div>
-          </div>
-          <div class="stat-tile">
-            <div class="stat-tile-label">Kurulan Cümle</div>
-            <div class="stat-tile-value">🧩 ${solvedBuilders.length}</div>
-          </div>
-        </div>
-
-        <div style="margin-bottom:14px;">
-          <div class="small muted" style="font-weight:700;margin-bottom:6px;">🔁 Evde Tekrar Edilecek Kelimeler (${retryCards.length})</div>
-          ${
-            retryCards.length
-              ? `<div class="flex-row">${retryCards.map((c) => `<span class="tag-chip">${c.emoji} <strong>${esc(c.en)}</strong> (${esc(c.tr)})</span>`).join('')}</div>`
-              : `<div class="small muted">Henüz tekrar listesine alınan kelime yok.</div>`
-          }
-        </div>
-
-        <div class="flex-row mt-18">
-          <button type="button" class="btn btn-primary" id="copyReportBtn">📋 WhatsApp Raporu Kopyala</button>
-          <button type="button" class="btn btn-soft" id="printReportWorksheetBtn">🖨️ PDF Çalışma Kağıdı</button>
-          <button type="button" class="btn btn-secondary" id="saveHistoryBtn">💾 Geçmişe Kaydet</button>
-          <button type="button" class="btn btn-danger-soft btn-sm" id="resetLessonBtn">✨ Yeni Ders</button>
-        </div>
-      </section>
-
-      <section class="panel">
-        <div class="panel-header">
-          <h3 class="panel-title">📝 Ev Ödevi & Ders Notu</h3>
-          <span class="small muted">Rapora ve PDF çalışma kağıdına eklenir</span>
-        </div>
-
-        <div style="margin-bottom:12px;">
-          <div class="small muted" style="font-weight:700;margin-bottom:6px;">Hızlı Ödev Seçenekleri:</div>
-          <div class="flex-row" style="gap:6px;">
-            ${quickHomework
-              .map(
-                (hw, i) =>
-                  `<button type="button" class="pill-btn" style="font-size:0.75rem;text-align:left;" data-quick-hw="${i}">＋ ${esc(hw.slice(0, 40))}...</button>`
-              )
-              .join('')}
-          </div>
-        </div>
-
-        <div style="margin-bottom:12px;">
-          <label class="small muted" style="display:block;font-weight:700;margin-bottom:5px;" for="teacherHwInput">Ev Ödevi:</label>
-          <textarea class="textarea-input" id="teacherHwInput" style="min-height:76px;" placeholder="Ders sonrası kısa ödev...">${esc(student.homeworkText)}</textarea>
-        </div>
-
-        <div>
-          <label class="small muted" style="display:block;font-weight:700;margin-bottom:5px;" for="teacherNoteInput">Ders Notu:</label>
-          <textarea class="textarea-input" id="teacherNoteInput" style="min-height:76px;" placeholder="Örn: Bugün yön tarifi kalıplarında çok hızlı ilerledi...">${esc(student.teacherNotes)}</textarea>
-        </div>
-      </section>
-    </div>
-
-    <section class="panel">
-      <div class="panel-header">
-        <h3 class="panel-title">🗂️ ${esc(student.name)} — Ders Geçmişi (${student.lessonHistory.length})</h3>
-        <span class="small muted">Bu öğrencinin önceki ders kayıtları</span>
-      </div>
-      ${
-        student.lessonHistory.length === 0
-          ? `<div class="small muted">Henüz kaydedilmiş ders yok. Ders sonunda “💾 Geçmişe Kaydet” butonuna basabilirsin.</div>`
-          : `
-        <div class="vocab-list-grid">
-          ${student.lessonHistory
-            .map(
-              (h) => `
-            <div class="vocab-row-card">
-              <div class="flex-between">
-                <div class="flex-row">
-                  <strong>📅 ${esc(h.date)}</strong>
-                  <span class="tag-chip accent">${esc(h.bandLabel)}</span>
-                  <span class="combo-pill">⭐ ${h.stars}</span>
-                </div>
-                <button type="button" class="btn btn-danger-soft btn-sm" data-del-log="${esc(h.id)}">Sil</button>
-              </div>
-              <div class="small muted">✅ ${h.masteredCount} kart · 🎲 ${h.solvedCount} test</div>
-              ${h.retryWords?.length ? `<div class="small"><strong>Tekrar:</strong> ${h.retryWords.map(esc).join(', ')}</div>` : ''}
-              ${h.homework ? `<div class="small"><strong>Ödev:</strong> ${esc(h.homework)}</div>` : ''}
-              ${h.notes ? `<div class="small muted">${esc(h.notes)}</div>` : ''}
-            </div>
-          `
-            )
-            .join('')}
-        </div>
-      `
-      }
-    </section>
-  `;
-}
-
-/* ==================== EVENT BINDINGS ==================== */
-function triggerWorksheetPrint(band, student, notify) {
-  const unit = band.units.find((u) => u.id === (student.unitId !== 'ALL' ? student.unitId : ui.activePlanUnitId)) || band.units[0];
-  const allCards = getAllCardsForBand(band, student);
-  const unitCards = unit ? allCards.filter((c) => c.unitId === unit.id || c.unitId === 'custom') : [];
-  const cards = unitCards.length ? unitCards : filterByUnit(allCards, student);
-  const unitEx = unit ? band.exercises.filter((e) => e.unitId === unit.id) : [];
-  const exercises = unitEx.length ? unitEx : filterByUnit(band.exercises, student);
-  const unitB = unit ? band.builders.filter((b) => b.unitId === unit.id) : [];
-  const builders = unitB.length ? unitB : filterByUnit(band.builders, student);
-  const retryCards = allCards.filter((c) => student.retryCardIds.includes(c.id));
-  const ok = openPrintableWorksheet({ student, band, unit, cards, exercises, builders, retryCards });
-  if (!ok) notify('⚠️ Tarayıcı açılır pencereyi engelledi; lütfen izin ver.');
-}
-
-function bindTeacherChrome(container, ctx, band, student) {
-  const { state, navigate, notify } = ctx;
-
-  container.querySelectorAll('[data-band]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      setTeacherBand(btn.dataset.band);
-      playSfx('click', state.settings.sound);
-      renderTeacherView(container, ctx, { rebuild: true });
-    });
-  });
-
-  container.querySelector('#toggleFocusModeBtn')?.addEventListener('click', () => {
-    ui.focusMode = !ui.focusMode;
-    document.body.classList.toggle('teacher-focus-mode', ui.focusMode);
-    playSfx('click', state.settings.sound);
-    notify(ui.focusMode ? '⤢ Tam Ekran Modu açıldı.' : '⤡ Kenar menü geri açıldı.');
-    renderTeacherView(container, ctx, { rebuild: false });
-  });
-
-  container.querySelector('#backToPersonalBtn')?.addEventListener('click', () => navigate('dashboard'));
-
-  container.querySelector('#studentProfileSelect')?.addEventListener('change', (e) => {
-    store.activeStudentId = e.target.value;
-    saveTeacherStore(store);
-    ui.showAddStudentForm = false;
-    playSfx('click', state.settings.sound);
-    renderTeacherView(container, ctx, { rebuild: true });
-  });
-
-  container.querySelector('#toggleAddStudentBtn')?.addEventListener('click', () => {
-    ui.showAddStudentForm = !ui.showAddStudentForm;
-    renderTeacherView(container, ctx, { rebuild: false });
-  });
-
-  container.querySelector('#addStudentForm')?.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const fd = new FormData(e.target);
-    const created = addStudentProfile(store, { name: String(fd.get('name')), bandId: String(fd.get('bandId')) });
-    ui.showAddStudentForm = false;
-    playSfx('success', state.settings.sound);
-    notify(`👤 “${created.name}” öğrenci profili oluşturuldu!`, 'xp');
-    renderTeacherView(container, ctx, { rebuild: true });
-  });
-
-  container.querySelector('#deleteActiveStudentBtn')?.addEventListener('click', () => {
-    if (!window.confirm(`“${student.name}” profili ve ders geçmişi silinsin mi?`)) return;
-    deleteStudentProfile(store, student.id);
-    ui.showAddStudentForm = false;
-    renderTeacherView(container, ctx, { rebuild: true });
-  });
-
-  container.querySelector('#teacherUnitSelect')?.addEventListener('change', (e) => {
-    student.unitId = e.target.value;
-    saveTeacherStore(store);
-    if (student.unitId !== 'ALL') ui.activePlanUnitId = student.unitId;
-    renderTeacherView(container, ctx, { rebuild: true });
-  });
-
-  container.querySelectorAll('[data-add-star]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const n = Number(btn.dataset.addStar) || 1;
-      student.stars += n;
-      saveTeacherStore(store);
-      playSfx(n >= 3 ? 'combo' : 'success', state.settings.sound);
-      const starEl = container.querySelector('#teacherStarDisplay');
-      if (starEl) starEl.textContent = `⭐ ${student.stars}`;
-      notify(`⭐ ${student.name} +${n} Yıldız kazandı!`, 'xp');
-    });
-  });
-
-  if (ui.timerRunning && !ui.timerIntervalId) {
-    startTimerLoop(container, ctx);
-  }
-
-  container.querySelector('#timerToggleBtn')?.addEventListener('click', () => {
-    if (ui.timerRunning) stopTimer();
-    else {
-      ui.timerRunning = true;
-      startTimerLoop(container, ctx);
-    }
-    const btn = container.querySelector('#timerToggleBtn');
-    if (btn) btn.textContent = ui.timerRunning ? '⏸' : '▶';
-  });
-
-  container.querySelector('#timerResetBtn')?.addEventListener('click', () => {
-    stopTimer();
-    ui.timerPresetMin = ui.timerPresetMin === 40 ? 50 : 40;
-    ui.timerSecondsLeft = ui.timerPresetMin * 60;
-    const readEl = container.querySelector('#teacherTimerReadout');
-    const btn = container.querySelector('#timerToggleBtn');
-    if (readEl) readEl.textContent = `⏱ ${formatTimer(ui.timerSecondsLeft)}`;
-    if (btn) btn.textContent = '▶';
-    notify(`⏱ Ders sayacı ${ui.timerPresetMin} dakikaya ayarlandı.`);
-  });
-
-  container.querySelectorAll('[data-ttab]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      ui.tab = btn.dataset.ttab;
-      playSfx('click', state.settings.sound);
-      renderTeacherView(container, ctx, { rebuild: false });
-    });
-  });
-}
-
-function startTimerLoop(container, ctx) {
-  if (ui.timerIntervalId) clearInterval(ui.timerIntervalId);
-  ui.timerIntervalId = setInterval(() => {
-    if (ui.timerSecondsLeft > 0) {
-      ui.timerSecondsLeft -= 1;
-      const el = container.querySelector('#teacherTimerReadout');
-      if (el) el.textContent = `⏱ ${formatTimer(ui.timerSecondsLeft)}`;
-      if (ui.timerSecondsLeft === 0) {
-        stopTimer();
-        playSfx('combo', ctx.state.settings.sound);
-        ctx.notify('⏱ Ders süresi tamamlandı! Ders Raporu zamanı.', 'badge');
-      }
-    }
-  }, 1000);
-}
-
+/* ==================== ACTIVE TAB EVENT BINDINGS ==================== */
 function bindActiveTabEvents(container, ctx, band, student) {
-  const { state, notify } = ctx;
+  const { state, notify, refreshChrome } = ctx;
+  const rerender = (rebuildFlag = false) => {
+    renderTeacherView(container, ctx, { rebuild: rebuildFlag });
+    refreshChrome();
+  };
 
-  // --- TAB 1: PLAN ---
   if (ui.tab === 'plan') {
     bindPlanTabEvents({
       container,
       band,
       student,
       store,
+      soundEnabled: state.settings.sound,
       saveTeacherStore,
-      revealedCcqs: ui.revealedCcqs,
+      getAllCardsForBand,
+      activePlanUnitId: ui.activePlanUnitId,
       onSelectUnit: (unitId) => {
+        student.unitId = unitId;
         ui.activePlanUnitId = unitId;
+        resetPlanSlidesForUnit(unitId);
+        saveTeacherStore(store);
         playSfx('click', state.settings.sound);
-        renderTeacherView(container, ctx, { rebuild: false });
+        rerender(true);
       },
       onLaunchUnit: (unitId, targetTab) => {
         student.unitId = unitId;
         ui.activePlanUnitId = unitId;
         saveTeacherStore(store);
-        ui.tab = targetTab || 'vocab';
-        ui.cardRetryOnly = false;
+        ui.tab = targetTab === 'quiz' || targetTab === 'builder' ? 'practice' : targetTab || 'vocab';
         playSfx('click', state.settings.sound);
-        renderTeacherView(container, ctx, { rebuild: true });
+        rerender(true);
       },
       onOpenWordInSpotlight: (unitId, cardId) => {
         student.unitId = unitId;
@@ -1300,15 +717,15 @@ function bindActiveTabEvents(container, ctx, band, student) {
         const scoped = filterByUnit(getAllCardsForBand(band, student), student);
         focusWordInSpotlight(cardId, scoped);
         playSfx('flip', state.settings.sound);
-        renderTeacherView(container, ctx, { rebuild: false });
+        rerender(false);
       },
       onPrintWorksheet: () => triggerWorksheetPrint(band, student, notify),
       notify,
-      rerender: (rebuildFlag = false) => renderTeacherView(container, ctx, { rebuild: rebuildFlag }),
+      rerender,
     });
+    return;
   }
 
-  // --- TAB 2: VOCABULARY LEARNING STUDIO ---
   if (ui.tab === 'vocab') {
     bindVocabStudioEvents({
       container,
@@ -1321,349 +738,67 @@ function bindActiveTabEvents(container, ctx, band, student) {
       filterByUnit,
       rebuildAll: () => rebuildDecks(band, student),
       notify,
-      rerender: (rebuildFlag = false) => renderTeacherView(container, ctx, { rebuild: rebuildFlag }),
+      rerender,
     });
+    return;
   }
 
-  // --- TAB 2: CARDS, MATCH & CUSTOM CARDS ---
-  container.querySelectorAll('[data-csub]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      ui.cardSubMode = btn.dataset.csub;
-      if (ui.cardSubMode === 'match') {
-        initTeacherMatch(filterByUnit(getAllCardsForBand(band, student), student));
-      }
-      renderTeacherView(container, ctx, { rebuild: false });
+  if (ui.tab === 'practice') {
+    bindPracticeTabEvents({
+      container,
+      band,
+      student,
+      store,
+      soundEnabled: state.settings.sound,
+      saveTeacherStore,
+      filterByUnit,
+      notify,
+      rerender,
     });
-  });
+    return;
+  }
 
-  container.querySelector('#tCardRetryOnlyBtn')?.addEventListener('click', () => {
-    ui.cardRetryOnly = !ui.cardRetryOnly;
-    renderTeacherView(container, ctx, { rebuild: true });
-  });
-  container.querySelector('#tShowAllCardsFallback')?.addEventListener('click', () => {
-    ui.cardRetryOnly = false;
-    student.unitId = 'ALL';
-    saveTeacherStore(store);
-    renderTeacherView(container, ctx, { rebuild: true });
-  });
-  container.querySelector('#tShuffleCardsBtn')?.addEventListener('click', () => {
-    ui.cardDeck = shuffle(ui.cardDeck);
-    ui.cardIdx = 0;
-    ui.cardFlipped = false;
-    playSfx('click', state.settings.sound);
-    notify(`🔀 ${ui.cardDeck.length} kart karıştırıldı.`);
-    renderTeacherView(container, ctx, { rebuild: false });
-  });
-
-  const nextCard = () => {
-    if (!ui.cardDeck.length) return;
-    ui.cardIdx = (ui.cardIdx + 1) % ui.cardDeck.length;
-    ui.cardFlipped = false;
-    renderTeacherView(container, ctx, { rebuild: false });
-  };
-  container.querySelector('#tNextCardBtn')?.addEventListener('click', nextCard);
-
-  const toggleFlip = () => {
-    ui.cardFlipped = !ui.cardFlipped;
-    playSfx('flip', state.settings.sound);
-    renderTeacherView(container, ctx, { rebuild: false });
-  };
-  container.querySelector('#tFlipCard')?.addEventListener('click', toggleFlip);
-  container.querySelector('#tFlipCardBtn')?.addEventListener('click', toggleFlip);
-
-  container.querySelector('#tMarkKnownBtn')?.addEventListener('click', () => {
-    const card = ui.cardDeck[ui.cardIdx];
-    if (!card) return;
-    if (!student.knownCardIds.includes(card.id)) student.knownCardIds.push(card.id);
-    student.retryCardIds = student.retryCardIds.filter((id) => id !== card.id);
-    student.stars += 1;
-    saveTeacherStore(store);
-    playSfx('success', state.settings.sound);
-    notify(`⭐ Harika! “${card.en}” bilindi (+1 ⭐)`, 'xp');
-    if (ui.cardRetryOnly) {
-      rebuildDecks(band, student);
-      renderTeacherView(container, ctx, { rebuild: false });
-    } else {
-      nextCard();
-    }
-  });
-
-  container.querySelector('#tMarkRetryBtn')?.addEventListener('click', () => {
-    const card = ui.cardDeck[ui.cardIdx];
-    if (!card) return;
-    if (!student.retryCardIds.includes(card.id)) student.retryCardIds.push(card.id);
-    student.knownCardIds = student.knownCardIds.filter((id) => id !== card.id);
-    saveTeacherStore(store);
-    playSfx('click', state.settings.sound);
-    notify(`🔁 “${card.en}” tekrar listesine eklendi.`);
-    nextCard();
-  });
-
-  // Wordwall Match interactions
-  const restartMatch = () => {
-    initTeacherMatch(filterByUnit(getAllCardsForBand(band, student), student));
-    renderTeacherView(container, ctx, { rebuild: false });
-  };
-  container.querySelector('#tRestartMatchBtn')?.addEventListener('click', restartMatch);
-  container.querySelector('#tPlayMatchAgainBtn')?.addEventListener('click', restartMatch);
-
-  container.querySelectorAll('[data-tmtile]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const idx = Number(btn.dataset.tmtile);
-      const tile = ui.matchTiles[idx];
-      if (!tile || ui.matchSolved.has(tile.pairId)) return;
-
-      if (ui.matchSelected === null) {
-        ui.matchSelected = idx;
-        ui.matchWrong = [];
-        playSfx('click', state.settings.sound);
-        renderTeacherView(container, ctx, { rebuild: false });
-        return;
-      }
-      if (ui.matchSelected === idx) {
-        ui.matchSelected = null;
-        renderTeacherView(container, ctx, { rebuild: false });
-        return;
-      }
-
-      const prev = ui.matchTiles[ui.matchSelected];
-      if (prev.pairId === tile.pairId && prev.side !== tile.side) {
-        ui.matchSolved.add(tile.pairId);
-        ui.matchSelected = null;
-        ui.matchWrong = [];
-        playSfx('success', state.settings.sound);
-        if (ui.matchSolved.size === ui.matchTiles.length / 2) {
-          ui.matchDone = true;
-          student.stars += 3;
-          saveTeacherStore(store);
-          playSfx('combo', state.settings.sound);
-          notify(`🏆 ${student.name} tüm çiftleri eşleştirdi! +3 🌟`, 'badge');
-        }
-        renderTeacherView(container, ctx, { rebuild: false });
-      } else {
-        ui.matchWrong = [ui.matchSelected, idx];
-        ui.matchSelected = null;
-        playSfx('miss', state.settings.sound);
-        renderTeacherView(container, ctx, { rebuild: false });
-        setTimeout(() => {
-          ui.matchWrong = [];
-          if (ui.tab === 'cards' && ui.cardSubMode === 'match' && !ui.matchDone) {
-            renderTeacherView(container, ctx, { rebuild: false });
-          }
-        }, 420);
-      }
-    });
-  });
-
-  // Add Custom Teacher Card
-  container.querySelector('#teacherAddCardForm')?.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const fd = new FormData(e.target);
-    const card = {
-      id: `tcard-${Date.now()}`,
-      bandId: band.id,
-      unitId: student.unitId !== 'ALL' ? student.unitId : 'custom',
-      emoji: String(fd.get('emoji') || '⭐').trim() || '⭐',
-      en: String(fd.get('en')).trim(),
-      tr: String(fd.get('tr')).trim(),
-      example: String(fd.get('example') || '').trim(),
-      note: String(fd.get('note') || '').trim(),
-    };
-    student.customCards.unshift(card);
-    saveTeacherStore(store);
-    playSfx('success', state.settings.sound);
-    notify(`✓ “${card.en}” ${student.name} destesine eklendi!`, 'xp');
-    rebuildDecks(band, student);
-    renderTeacherView(container, ctx, { rebuild: false });
-  });
-
-  container.querySelectorAll('[data-del-tcard]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      student.customCards = student.customCards.filter((c) => c.id !== btn.dataset.delTcard);
-      saveTeacherStore(store);
-      rebuildDecks(band, student);
-      renderTeacherView(container, ctx, { rebuild: false });
-    });
-  });
-
-  // --- TAB 3: SENTENCE BUILDER ---
-  const curBuilder = ui.builderDeck[ui.builderIdx];
-  container.querySelectorAll('[data-tb-pick]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      if (ui.builderEval) return;
-      const i = Number(btn.dataset.tbPick);
-      const [item] = ui.builderPool.splice(i, 1);
-      if (item) ui.builderPlaced.push(item);
-      playSfx('click', state.settings.sound);
-      renderTeacherView(container, ctx, { rebuild: false });
-    });
-  });
-
-  container.querySelectorAll('[data-tb-remove]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      if (ui.builderEval) return;
-      const i = Number(btn.dataset.tbRemove);
-      const [item] = ui.builderPlaced.splice(i, 1);
-      if (item) ui.builderPool.push(item);
-      playSfx('click', state.settings.sound);
-      renderTeacherView(container, ctx, { rebuild: false });
-    });
-  });
-
-  container.querySelector('#tBuilderClearBtn')?.addEventListener('click', () => {
-    setupBuilderCard(curBuilder);
-    renderTeacherView(container, ctx, { rebuild: false });
-  });
-
-  container.querySelector('#tBuilderAssistBtn')?.addEventListener('click', () => {
-    if (!curBuilder || ui.builderEval) return;
-    const expectedTokens = curBuilder.en.trim().split(/\s+/);
-    const nextPos = ui.builderPlaced.length;
-    if (nextPos >= expectedTokens.length) return;
-    const want = expectedTokens[nextPos].toLowerCase();
-    const poolIdx = ui.builderPool.findIndex((t) => t.text.toLowerCase() === want);
-    if (poolIdx >= 0) {
-      const [item] = ui.builderPool.splice(poolIdx, 1);
-      ui.builderPlaced.push(item);
-      playSfx('click', state.settings.sound);
-      renderTeacherView(container, ctx, { rebuild: false });
-    } else {
-      notify('💡 Önce yanlış sıradaki kelimeyi çıkarıp tekrar dene.');
-    }
-  });
-
-  container.querySelector('#tBuilderCheckBtn')?.addEventListener('click', () => {
-    if (!curBuilder) return;
-    const built = ui.builderPlaced.map((t) => t.text).join(' ');
-    const ev = evaluateTranslation(built, curBuilder.en);
-    ui.builderEval = ev;
-    if (ev.score >= 95) {
-      if (!student.solvedBuilderIds.includes(curBuilder.id)) student.solvedBuilderIds.push(curBuilder.id);
-      student.stars += 2;
-      saveTeacherStore(store);
-      playSfx('combo', state.settings.sound);
-      notify('⭐ Kusursuz cümle! +2 Yıldız', 'xp');
-    } else {
-      playSfx('miss', state.settings.sound);
-    }
-    renderTeacherView(container, ctx, { rebuild: false });
-  });
-
-  const nextBuilder = () => {
-    if (!ui.builderDeck.length) return;
-    ui.builderIdx = (ui.builderIdx + 1) % ui.builderDeck.length;
-    setupBuilderCard(ui.builderDeck[ui.builderIdx]);
-    renderTeacherView(container, ctx, { rebuild: false });
-  };
-  container.querySelector('#tBuilderNextBtn')?.addEventListener('click', nextBuilder);
-  container.querySelector('#tNextBuilderSkip')?.addEventListener('click', nextBuilder);
-
-  // --- TAB 4: MYSTERY BOXES & WORKSHEET ---
-  container.querySelectorAll('[data-qsub]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      ui.quizSubMode = btn.dataset.qsub;
-      ui.activeBoxId = null;
-      ui.quizPicked = null;
-      ui.quizShowRule = false;
-      renderTeacherView(container, ctx, { rebuild: false });
-    });
-  });
-
-  container.querySelectorAll('[data-open-box]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      ui.activeBoxId = btn.dataset.openBox;
-      ui.quizPicked = null;
-      ui.quizShowRule = false;
-      playSfx('flip', state.settings.sound);
-      renderTeacherView(container, ctx, { rebuild: false });
-    });
-  });
-
-  container.querySelector('#resetBoxesBtn')?.addEventListener('click', () => {
-    const ids = new Set(filterByUnit(band.exercises, student).map((e) => e.id));
-    student.solvedExerciseIds = student.solvedExerciseIds.filter((id) => !ids.has(id));
-    saveTeacherStore(store);
-    playSfx('click', state.settings.sound);
-    notify('🎲 Tüm kutular yeni oyun için sıfırlandı!');
-    renderTeacherView(container, ctx, { rebuild: false });
-  });
-
-  const closeBox = () => {
-    ui.activeBoxId = null;
-    ui.quizPicked = null;
-    ui.quizShowRule = false;
-    renderTeacherView(container, ctx, { rebuild: false });
-  };
-  container.querySelector('#backToBoxesBtn')?.addEventListener('click', closeBox);
-  container.querySelector('#backToBoxesDoneBtn')?.addEventListener('click', closeBox);
-
-  const nextSeqQuiz = () => {
-    const list = filterByUnit(band.exercises, student);
-    if (!list.length) return;
-    ui.quizIdx = (ui.quizIdx + 1) % list.length;
-    ui.quizPicked = null;
-    ui.quizShowRule = false;
-    renderTeacherView(container, ctx, { rebuild: false });
-  };
-  container.querySelector('#tQuizNextBtn')?.addEventListener('click', nextSeqQuiz);
-  container.querySelector('#tQuizNextDoneBtn')?.addEventListener('click', nextSeqQuiz);
-
-  container.querySelector('#tToggleRuleHintBtn')?.addEventListener('click', () => {
-    ui.quizShowRule = !ui.quizShowRule;
-    renderTeacherView(container, ctx, { rebuild: false });
-  });
-
-  container.querySelectorAll('[data-tq-opt]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      if (ui.quizPicked !== null) return;
-      const list = filterByUnit(band.exercises, student);
-      const item = ui.quizSubMode === 'boxes' ? list.find((x) => x.id === ui.activeBoxId) : list[ui.quizIdx % list.length];
-      if (!item) return;
-
-      ui.quizPicked = btn.dataset.tqOpt;
-      const isRight = ui.quizPicked === item.answer;
-      const reward = ui.quizSubMode === 'boxes' ? ui.boxRewards[item.id] || 1 : 1;
-
-      if (isRight) {
-        if (!student.solvedExerciseIds.includes(item.id)) student.solvedExerciseIds.push(item.id);
-        student.stars += reward;
+  if (ui.tab === 'speaking') {
+    container.querySelectorAll('[data-add-star]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const n = Number(btn.dataset.addStar) || 1;
+        student.stars += n;
         saveTeacherStore(store);
-        playSfx(reward >= 2 ? 'combo' : 'success', state.settings.sound);
-        notify(`⭐ Doğru! +${reward} Yıldız`, 'xp');
-      } else {
-        playSfx('miss', state.settings.sound);
-      }
-      renderTeacherView(container, ctx, { rebuild: false });
-    });
-  });
-
-  // --- TAB 5: SPEAKING SPINNER ---
-  container.querySelector('#spinPromptBtn')?.addEventListener('click', () => {
-    if (ui.spinnerSpinning) return;
-    ui.spinnerSpinning = true;
-    const prompts = band.spinnerPrompts;
-    let ticks = 0;
-    const stage = container.querySelector('#spinnerStage');
-    const spinBtn = container.querySelector('#spinPromptBtn');
-    if (spinBtn) spinBtn.disabled = true;
-    stage?.classList.add('spinning');
-
-    const iv = setInterval(() => {
-      const pick = prompts[Math.floor(Math.random() * prompts.length)];
-      ui.spinnerText = pick;
-      if (stage) stage.innerHTML = `<div class="spinner-prompt-text">${esc(pick)}</div>`;
-      playSfx('click', state.settings.sound);
-      ticks += 1;
-      if (ticks >= 9) {
-        clearInterval(iv);
-        ui.spinnerSpinning = false;
         playSfx('combo', state.settings.sound);
-        renderTeacherView(container, ctx, { rebuild: false });
-      }
-    }, 85);
-  });
+        const valEl = document.getElementById('topbarStarVal');
+        if (valEl) valEl.textContent = `⭐ ${student.stars}`;
+        notify(`⭐ +${n} Yıldız kazandın!`, 'xp');
+      });
+    });
 
-  // --- TAB 6: WHITEBOARD ---
+    container.querySelector('#spinPromptBtn')?.addEventListener('click', () => {
+      if (ui.spinnerSpinning) return;
+      ui.spinnerSpinning = true;
+      const prompts = band.spinnerPrompts;
+      let ticks = 0;
+      const stage = container.querySelector('#spinnerStage');
+      const spinBtn = container.querySelector('#spinPromptBtn');
+      if (spinBtn) spinBtn.disabled = true;
+      stage?.classList.add('spinning');
+
+      const iv = setInterval(() => {
+        const pick = prompts[Math.floor(Math.random() * prompts.length)];
+        ui.spinnerText = pick;
+        if (stage) stage.innerHTML = `<div class="spinner-prompt-text">${esc(pick)}</div>`;
+        playSfx('click', state.settings.sound);
+        ticks += 1;
+        if (ticks >= 9) {
+          clearInterval(iv);
+          ui.spinnerSpinning = false;
+          playSfx('combo', state.settings.sound);
+          rerender(false);
+        }
+      }, 85);
+    });
+    return;
+  }
+
+  // Whiteboard
   const canvas = container.querySelector('#teacherWhiteboardCanvas');
   if (canvas) {
     redrawWhiteboard(canvas);
@@ -1682,22 +817,15 @@ function bindActiveTabEvents(container, ctx, band, student) {
       e.preventDefault();
       canvas.setPointerCapture(e.pointerId);
       drawing = true;
-      activeStroke = {
-        tool: ui.wbTool,
-        color: ui.wbColor,
-        size: ui.wbSize,
-        points: [getCoords(e)],
-      };
+      activeStroke = { tool: ui.wbTool, color: ui.wbColor, size: ui.wbSize, points: [getCoords(e)] };
       ui.wbStrokes.push(activeStroke);
       redrawWhiteboard(canvas);
     });
-
     canvas.addEventListener('pointermove', (e) => {
       if (!drawing || !activeStroke) return;
       activeStroke.points.push(getCoords(e));
       redrawWhiteboard(canvas);
     });
-
     const endStroke = () => {
       drawing = false;
       activeStroke = null;
@@ -1709,42 +837,36 @@ function bindActiveTabEvents(container, ctx, band, student) {
   container.querySelectorAll('[data-wbtool]').forEach((btn) => {
     btn.addEventListener('click', () => {
       ui.wbTool = btn.dataset.wbtool;
-      renderTeacherView(container, ctx, { rebuild: false });
+      rerender(false);
     });
   });
-
   container.querySelectorAll('[data-wbcolor]').forEach((btn) => {
     btn.addEventListener('click', () => {
       ui.wbColor = btn.dataset.wbcolor;
       if (ui.wbTool === 'eraser') ui.wbTool = 'pen';
-      renderTeacherView(container, ctx, { rebuild: false });
+      rerender(false);
     });
   });
-
   container.querySelector('#wbSizeSelect')?.addEventListener('change', (e) => {
     ui.wbSize = Number(e.target.value) || 4;
   });
-
   container.querySelector('#wbTemplateSelect')?.addEventListener('change', (e) => {
     ui.wbTemplate = e.target.value;
     const c = container.querySelector('#teacherWhiteboardCanvas');
     if (c) redrawWhiteboard(c);
   });
-
   container.querySelector('#wbUndoBtn')?.addEventListener('click', () => {
     if (ui.wbStrokes.length) ui.wbStrokes.pop();
     else if (ui.wbStamps.length) ui.wbStamps.pop();
     const c = container.querySelector('#teacherWhiteboardCanvas');
     if (c) redrawWhiteboard(c);
   });
-
   container.querySelector('#wbClearBtn')?.addEventListener('click', () => {
     ui.wbStrokes = [];
     ui.wbStamps = [];
     const c = container.querySelector('#teacherWhiteboardCanvas');
     if (c) redrawWhiteboard(c);
   });
-
   container.querySelector('#wbStampForm')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const inp = container.querySelector('#wbStampInput');
@@ -1756,100 +878,5 @@ function bindActiveTabEvents(container, ctx, band, student) {
     const c = container.querySelector('#teacherWhiteboardCanvas');
     if (c) redrawWhiteboard(c);
     playSfx('click', state.settings.sound);
-  });
-
-  // --- TAB 7: REPORT & PDF ---
-  const quickHomework = [
-    'Tekrar listesindeki kelimeleri 1\'er İngilizce cümle içinde kullan.',
-    'Bugünkü ünitenin 5 kelimesini deftere yazıp anlamlarını kapatarak tekrar et.',
-    'Derste yaptığımız rol yapma diyaloğunu 4 satır yazılı olarak tamamla.',
-    'Bugünkü gramer tahtası kalıbıyla kendi hayatından 3 cümle kur.'
-  ];
-
-  container.querySelectorAll('[data-quick-hw]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const text = quickHomework[Number(btn.dataset.quickHw)];
-      if (!text) return;
-      student.homeworkText = student.homeworkText ? `${student.homeworkText}\n• ${text}` : `• ${text}`;
-      saveTeacherStore(store);
-      renderTeacherView(container, ctx, { rebuild: false });
-    });
-  });
-
-  container.querySelector('#teacherHwInput')?.addEventListener('input', (e) => {
-    student.homeworkText = e.target.value;
-    saveTeacherStore(store);
-  });
-
-  container.querySelector('#teacherNoteInput')?.addEventListener('input', (e) => {
-    student.teacherNotes = e.target.value;
-    saveTeacherStore(store);
-  });
-
-  container.querySelector('#printReportWorksheetBtn')?.addEventListener('click', () => triggerWorksheetPrint(band, student, notify));
-
-  container.querySelector('#copyReportBtn')?.addEventListener('click', async () => {
-    const allCards = getAllCardsForBand(band, student);
-    const knownCount = allCards.filter((c) => student.knownCardIds.includes(c.id)).length;
-    const retryWords = allCards.filter((c) => student.retryCardIds.includes(c.id)).map((c) => `${c.en} (${c.tr})`);
-    const solvedExCount = band.exercises.filter((e) => student.solvedExerciseIds.includes(e.id)).length;
-    const solvedBCount = band.builders.filter((b) => student.solvedBuilderIds.includes(b.id)).length;
-    const today = new Date().toLocaleDateString('tr-TR');
-
-    const lines = [
-      `📘 İngilizce Birebir Ders Raporu (${today})`,
-      `👤 Öğrenci: ${student.name || 'Belirtilmedi'}`,
-      `🎓 Seviye: ${band.title}`,
-      `⭐ Kazanılan Yıldız: ${student.stars}`,
-      `✅ Bilinen Kart: ${knownCount} | 🧩 Kurulan Cümle: ${solvedBCount} | 🎲 Çözülen Test: ${solvedExCount}`,
-      retryWords.length ? `🔁 Evde Tekrar Edilecekler: ${retryWords.join(', ')}` : '🌟 Tüm çalışılan kelimeler başarıyla pekiştirildi!',
-      student.homeworkText ? `📝 Ev Ödevi:\n${student.homeworkText}` : '',
-      student.teacherNotes ? `💬 Ders Notu:\n${student.teacherNotes}` : '',
-    ].filter(Boolean);
-
-    const reportText = lines.join('\n');
-    try {
-      await navigator.clipboard.writeText(reportText);
-      playSfx('success', state.settings.sound);
-      notify('📋 Ders raporu panoya kopyalandı! WhatsApp\'a yapıştırabilirsin.', 'badge');
-    } catch {
-      window.prompt('Raporu kopyala:', reportText);
-    }
-  });
-
-  container.querySelector('#saveHistoryBtn')?.addEventListener('click', () => {
-    const allCards = getAllCardsForBand(band, student);
-    const retryWords = allCards.filter((c) => student.retryCardIds.includes(c.id)).map((c) => c.en);
-    student.lessonHistory.unshift({
-      id: `log-${Date.now()}`,
-      date: new Date().toLocaleDateString('tr-TR'),
-      bandLabel: `${band.shortLabel} (${band.cefr})`,
-      stars: student.stars,
-      masteredCount: allCards.filter((c) => student.knownCardIds.includes(c.id)).length,
-      solvedCount: band.exercises.filter((e) => student.solvedExerciseIds.includes(e.id)).length,
-      retryWords,
-      homework: student.homeworkText,
-      notes: student.teacherNotes,
-    });
-    saveTeacherStore(store);
-    playSfx('success', state.settings.sound);
-    notify(`💾 ${student.name} dersi geçmişe kaydedildi!`, 'xp');
-    renderTeacherView(container, ctx, { rebuild: false });
-  });
-
-  container.querySelector('#resetLessonBtn')?.addEventListener('click', () => {
-    if (!window.confirm(`${student.name} için bugünkü yıldızlar ve tekrar listesi sıfırlanacak (geçmiş & özel kartlar korunur). Devam edilsin mi?`)) return;
-    resetStudentLesson(store);
-    ui.cardRetryOnly = false;
-    renderTeacherView(container, ctx, { rebuild: true });
-    notify('✨ Yeni ders için tahta temizlendi!');
-  });
-
-  container.querySelectorAll('[data-del-log]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      student.lessonHistory = student.lessonHistory.filter((h) => h.id !== btn.dataset.delLog);
-      saveTeacherStore(store);
-      renderTeacherView(container, ctx, { rebuild: false });
-    });
   });
 }

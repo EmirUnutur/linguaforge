@@ -143,7 +143,7 @@ export function renderSprintView(container, ctx, { fresh = false } = {}) {
             ${levelBadge(q.level)}
             <span class="tag-chip accent">${esc(q.badge)}</span>
           </div>
-          <span class="small muted">Interleaving · Karışık Beyin Egzersizi</span>
+          <span class="small muted">Karma Hızlı Pratik</span>
         </div>
 
         <div class="prompt-sentence-box">

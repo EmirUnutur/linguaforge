@@ -101,7 +101,7 @@ function renderClozeCard(item, idx, total) {
       <div class="card-meta-row">
         <div class="card-meta-left">
           ${levelBadge(item.level)}
-          <span class="tag-chip accent">Clozemaster / Lingvist Modu</span>
+          <span class="tag-chip accent">Bağlam Boşluk Doldurma</span>
         </div>
       </div>
 

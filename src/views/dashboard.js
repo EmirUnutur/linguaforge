@@ -1,12 +1,15 @@
 /**
- * Dashboard View — Daily Goal Ring, Quests, CEFR Mastery, 7-Day Activity & Quick Launch
+ * Dashboard View — Clean Dual-World Editorial Portal
+ * Clear top-level access to both:
+ *   1) 🏫 3–8. Sınıf Ders Stüdyosu (A1 → B1 · 6 Grades · 54 Units)
+ *   2) 🎓 B1 → C1 Kişisel Çalışma (Daily Goal Ring, Quests, CEFR Progress & Modules)
  */
 import { getRankInfo, getTodayXp, getLast7DaysActivity } from '../engine/storage.js';
 import { getMasteryStatus, isCardDue } from '../engine/srs.js';
 import { CLOZE_DATA } from '../data/cloze.js';
 import { EXPRESSIONS_DATA, ERROR_SPOTTING_DATA } from '../data/expressions.js';
 import { READINGS_DATA } from '../data/readings.js';
-import { getTeacherTotals } from '../data/teacherCurriculum.js';
+import { TEACHER_BANDS, getTeacherTotals } from '../data/teacherCurriculum.js';
 import { esc } from '../engine/ui.js';
 
 export function renderDashboard(container, ctx) {
@@ -34,42 +37,72 @@ export function renderDashboard(container, ctx) {
     }).length;
     const mastered = items.filter((c) => getMasteryStatus(state.srs[c.id]) === 'mastered').length;
     const pct = items.length ? Math.round(((touched * 0.5 + mastered * 0.5) / items.length) * 100) : 0;
-    return { lvl, total: items.length, touched, mastered, pct };
+    return { lvl, total: items.length, mastered, pct };
   });
 
   const q = state.dailyQuests;
   const quests = [
-    { key: 'sentences', title: '5 B1–C1 cümlesini İngilizceye çevir', cur: Math.min(5, q.sentences), max: 5, done: q.sentences >= 5 },
-    { key: 'vocab', title: '8 Oxford 5000 / AWL kelime kartı çalış', cur: Math.min(8, q.vocab), max: 8, done: q.vocab >= 8 },
-    { key: 'clozeOrTrap', title: '5 Bağlam (Cloze) veya Tuzak Avı sorusu çöz', cur: Math.min(5, q.clozeOrTrap), max: 5, done: q.clozeOrTrap >= 5 },
+    { key: 'sentences', title: '5 cümleyi İngilizceye çevir', cur: Math.min(5, q.sentences), max: 5, done: q.sentences >= 5 },
+    { key: 'vocab', title: '8 kelime kartı çalış', cur: Math.min(8, q.vocab), max: 8, done: q.vocab >= 8 },
+    { key: 'clozeOrTrap', title: '5 Bağlam veya Tuzak Avı sorusu çöz', cur: Math.min(5, q.clozeOrTrap), max: 5, done: q.clozeOrTrap >= 5 },
   ];
 
-  // Goal ring SVG math
   const r = 49;
   const circ = 2 * Math.PI * r;
   const offset = circ - (goalPct / 100) * circ;
+  const gradeEmojis = ['🏫', '📏', '📅', '🏙️', '🪐', '🎯'];
 
   container.innerHTML = `
-    <section class="hero-banner">
+    <!-- 1. Quick Portal: 3–8. Sınıf Ders Stüdyosu (1-Tap Grade Entry) -->
+    <section class="panel classroom-portal-card mb-16">
+      <div class="flex-between" style="margin-bottom:14px;gap:12px;">
+        <div>
+          <div class="flex-row" style="gap:6px;margin-bottom:4px;">
+            <span class="tag-chip accent">🏫 3–8. Sınıf Ders Stüdyosu · A1 → B1</span>
+            <span class="small muted">${tTotals.units} Ünite · ${tTotals.flashcards} Kelime · ${tTotals.exercises} Alıştırma</span>
+          </div>
+          <h2 style="font-family:var(--font-serif);font-size:1.45rem;margin:0;line-height:1.2;">Sınıfını seç, konuya hemen başla.</h2>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" data-open-teacher="">Ders Stüdyosunu Aç →</button>
+      </div>
+
+      <div class="grade-portal-grid">
+        ${TEACHER_BANDS.map(
+          (b, i) => `
+          <button type="button" class="grade-portal-tile" data-open-teacher="${esc(b.id)}">
+            <div class="flex-between" style="width:100%;">
+              <span style="font-size:1.35rem;" aria-hidden="true">${gradeEmojis[i] || '📘'}</span>
+              <span class="level-badge ${b.colorClass}">${esc(b.cefr)}</span>
+            </div>
+            <div class="grade-portal-name">${esc(b.shortLabel)}</div>
+            <div class="small muted">${b.units.length} ünite · ${b.flashcards.length} kelime</div>
+          </button>
+        `
+        ).join('')}
+      </div>
+    </section>
+
+    <!-- 2. B1 -> C1 Personal Mastery Hero -->
+    <section class="hero-banner mb-16">
       <div>
-        <div class="hero-kicker">${rank.current.badge} ${esc(rank.current.name)} · B1 → C1 Aktif Öğrenme</div>
-        <h2 class="hero-title">Pasif ezber yerine aktif üretimle ustalaş.</h2>
+        <div class="hero-kicker">${rank.current.badge} ${esc(rank.current.name)} · B1 → C1 Kişisel Çalışma</div>
+        <h2 class="hero-title">Aktif üretimle kalıcı İngilizce ustalaşması.</h2>
         <p class="hero-desc">
-          Türkçe cümleleri doğal B1–C1 İngilizceye çevir, anlık kelime bazlı fark analizi al ve SM-2 aralıklı tekrar (SRS) algoritmasıyla kalıcı hafızaya taşı.
+          Türkçe cümleleri doğal B1–C1 İngilizceye çevir, kelime bazlı fark analizi al ve akıllı tekrar sistemiyle hafızaya taşı.
         </p>
         <div class="hero-actions">
-          <button class="btn btn-primary" data-go="sentences">
-            ⇄ Cümle Çevirisine Başla ${dueSentences ? `(${dueSentences} tekrar)` : ''}
+          <button type="button" class="btn btn-primary" data-go="sentences">
+            ⇄ Cümle Çevirisi ${dueSentences ? `(${dueSentences})` : ''}
           </button>
-          <button class="btn btn-secondary" data-go="sprint">
-            ⚡ 10 Soruluk Karma Sprint
+          <button type="button" class="btn btn-soft" data-go="vocabulary">
+            ❖ Kelime Kartları ${dueVocab ? `(${dueVocab})` : ''}
           </button>
-          <button class="btn btn-soft" data-go="vocabulary">
-            ❖ Kelime Kartları ${dueVocab ? `(${dueVocab} tekrar)` : ''}
+          <button type="button" class="btn btn-secondary" data-go="sprint">
+            ⚡ 10 Soruluk Sprint
           </button>
           ${
             (state.errorNotebook || []).length
-              ? `<button class="btn btn-danger-soft" data-go="studio">📓 Hata Defteri (${state.errorNotebook.length})</button>`
+              ? `<button type="button" class="btn btn-danger-soft" data-go="studio">📓 Hata Defteri (${state.errorNotebook.length})</button>`
               : ''
           }
         </div>
@@ -81,17 +114,10 @@ export function renderDashboard(container, ctx) {
             <circle cx="58" cy="58" r="${r}" fill="none" stroke="var(--border)" stroke-width="9"></circle>
             <circle
               cx="58" cy="58" r="${r}" fill="none"
-              stroke="url(#goalGrad)" stroke-width="9" stroke-linecap="round"
+              stroke="var(--primary)" stroke-width="9" stroke-linecap="round"
               stroke-dasharray="${circ.toFixed(1)}"
               stroke-dashoffset="${offset.toFixed(1)}"
             ></circle>
-            <defs>
-              <linearGradient id="goalGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="var(--b1)" />
-                <stop offset="50%" stop-color="var(--b2)" />
-                <stop offset="100%" stop-color="var(--c1)" />
-              </linearGradient>
-            </defs>
           </svg>
           <div class="goal-ring-center">
             <div class="goal-ring-value">${todayXp}</div>
@@ -102,31 +128,7 @@ export function renderDashboard(container, ctx) {
       </div>
     </section>
 
-    <!-- 3–8. Grade Interactive Lesson Studio Entry Banner -->
-    <section class="teacher-entry-banner mb-16">
-      <div class="teacher-entry-info">
-        <div class="flex-row" style="margin-bottom:6px;">
-          <span class="tag-chip accent">🏫 3–8. Sınıf Ders Stüdyosu · A1 → B1</span>
-          <span class="small muted">${tTotals.grades} Sınıf · ${tTotals.units} Ünite · ${tTotals.flashcards} Hedef Kelime · ${tTotals.exercises} Kutu/Test</span>
-        </div>
-        <h3 style="margin:0 0 5px;font-size:1.15rem;font-weight:800;">İlkokul & Ortaokul Etkileşimli Ders Stüdyosu (3–8. Sınıf)</h3>
-        <p class="small muted" style="margin:0;">
-          Tamamen öğrenci odaklı sade ders ekranı: Görsel gramer kalıpları, tablet dostu Sahne Sunumu ile Kelime Öğrenme Stüdyosu, Cümle Tahtası, Kutu Oyunu, Konuşma Çarkı, Beyaz Tahta ve PDF çalışma kağıdı.
-        </p>
-      </div>
-      <div class="teacher-entry-actions">
-        <div class="flex-row" style="gap:6px;">
-          <button type="button" class="pill-btn" data-open-teacher="grade-3">🏫 3. Sınıf</button>
-          <button type="button" class="pill-btn" data-open-teacher="grade-4">📏 4. Sınıf</button>
-          <button type="button" class="pill-btn" data-open-teacher="grade-5">📅 5. Sınıf</button>
-          <button type="button" class="pill-btn" data-open-teacher="grade-6">🏙️ 6. Sınıf</button>
-          <button type="button" class="pill-btn" data-open-teacher="grade-7">🪐 7. Sınıf</button>
-          <button type="button" class="pill-btn" data-open-teacher="grade-8">🎯 8. Sınıf (LGS)</button>
-        </div>
-        <button type="button" class="btn btn-primary" data-open-teacher="">🏫 Ders Stüdyosuna Geç →</button>
-      </div>
-    </section>
-
+    <!-- 3. Flat Editorial KPI Strip -->
     <section class="grid-4 mb-16">
       <div class="stat-tile">
         <div class="stat-tile-label">Günlük Seri</div>
@@ -134,27 +136,28 @@ export function renderDashboard(container, ctx) {
         <div class="stat-tile-sub">En iyi kombo: ${state.stats.bestCombo}x</div>
       </div>
       <div class="stat-tile">
-        <div class="stat-tile-label">Tekrar Bekleyen (SRS)</div>
+        <div class="stat-tile-label">Tekrar Bekleyen</div>
         <div class="stat-tile-value">${totalDue} kart</div>
         <div class="stat-tile-sub">${dueSentences} cümle · ${dueVocab} kelime</div>
       </div>
       <div class="stat-tile">
-        <div class="stat-tile-label">Ustalaşılan & Öğrenilen</div>
+        <div class="stat-tile-label">Ustalaşılan</div>
         <div class="stat-tile-value">${masteredTotal} / ${allStudyCards.length}</div>
         <div class="stat-tile-sub">+${learningTotal} kart aktif süreçte</div>
       </div>
       <div class="stat-tile">
-        <div class="stat-tile-label">Toplam Deneyim</div>
+        <div class="stat-tile-label">Toplam XP</div>
         <div class="stat-tile-value">${state.xp} XP</div>
         <div class="stat-tile-sub">${rank.next ? `${rank.next.minXp - state.xp} XP → ${rank.next.name}` : 'Maksimum rütbe!'}</div>
       </div>
     </section>
 
+    <!-- 4. Quests & 7-Day Activity -->
     <section class="grid-2 mb-16">
       <div class="panel">
         <div class="panel-header">
           <h3 class="panel-title">Günlük Görevler</h3>
-          <span class="tag-chip accent">Her görev +40 XP bonus</span>
+          <span class="tag-chip accent">+40 XP bonus</span>
         </div>
         <div class="quest-list">
           ${quests
@@ -187,7 +190,7 @@ export function renderDashboard(container, ctx) {
               const h = d.xp > 0 ? Math.max(10, Math.round((d.xp / maxDayXp) * 100)) : 3;
               return `
                 <div class="bar-col" title="${d.key}: ${d.xp} XP">
-                  <div class="small muted" style="font-size:0.68rem;">${d.xp || ''}</div>
+                  <div class="small muted" style="font-size:0.72rem;">${d.xp || ''}</div>
                   <div class="bar-track">
                     <div class="bar-fill" style="height:${h}%; opacity:${d.xp ? 1 : 0.25}"></div>
                   </div>
@@ -200,30 +203,31 @@ export function renderDashboard(container, ctx) {
       </div>
     </section>
 
+    <!-- 5. Flattened CEFR Progress Band (Zero nested cards!) -->
     <section class="panel mb-16">
       <div class="panel-header">
         <h3 class="panel-title">CEFR Seviye İlerlemesi (B1 → C1)</h3>
-        <span class="small muted">Oxford 3000/5000 · Academic Word List · Cambridge CEFR</span>
+        <span class="small muted">Oxford 5000 · Akademik Söz Varlığı</span>
       </div>
-      <div class="grid-3">
+      <div class="cefr-band-grid">
         ${levelBreakdown
           .map(
             (b) => `
-          <div style="background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-md);padding:15px 16px;">
-            <div class="flex-between mb-16" style="margin-bottom:8px;">
+          <div class="cefr-band-col">
+            <div class="flex-between" style="margin-bottom:8px;">
               <span class="level-badge level-${b.lvl}">${b.lvl}</span>
-              <span class="small muted">${b.mastered} ustalaşıldı / ${b.total} kart</span>
+              <span class="small muted" style="font-variant-numeric:tabular-nums;">${b.mastered} / ${b.total}</span>
             </div>
             <div class="xp-bar-track" style="height:8px;">
               <div class="xp-bar-fill" style="width:${b.pct}%"></div>
             </div>
-            <div class="small muted mt-12" style="margin-top:8px;">
+            <div class="small muted" style="margin-top:8px;">
               ${
                 b.lvl === 'B1'
-                  ? 'Günlük akıcılık, bağlaçlar, koşul ve zaman uyumu'
+                  ? 'Günlük akıcılık, bağlaçlar ve zaman uyumu'
                   : b.lvl === 'B2'
-                  ? 'İş & akademik geçiş, mixed conditionals, collocations'
-                  : 'Devrik yapılar, cleft cümleler, nüanslı C1 söz varlığı'
+                  ? 'İş & akademik geçiş, koşul yapıları ve kalıplar'
+                  : 'Devrik yapılar, vurgulu cümleler ve C1 söz varlığı'
               }
             </div>
           </div>
@@ -233,64 +237,64 @@ export function renderDashboard(container, ctx) {
       </div>
     </section>
 
+    <!-- 6. All B1–C1 Modules -->
     <section>
       <div class="panel-header">
-        <h3 class="panel-title">Tüm Çalışma Alanları</h3>
-        <span class="small muted">Anki · Clozemaster · Lingvist · Readlang · Quizlet · British Council ilhamıyla</span>
+        <h3 class="panel-title">B1–C1 Çalışma Alanları</h3>
       </div>
       <div class="grid-3">
-        <button class="module-card" data-go="sentences">
+        <button type="button" class="module-card" data-go="sentences">
           <div class="module-card-top">
             <div class="module-icon">⇄</div>
             <span class="tag-chip">${allSentences.length} Cümle</span>
           </div>
-          <div class="module-title">Cümle Çeviri Stüdyosu</div>
-          <div class="module-desc">Türkçe → İngilizce yazarak çeviri (akıllı fark analizi), kelime bloğuyla cümle kurma ve 3D SRS kartlar.</div>
+          <div class="module-title">Cümle Çeviri</div>
+          <div class="module-desc">Türkçe → İngilizce aktif çeviri, C1 dönüştürme, cümle kurma ve 3D tekrar kartları.</div>
         </button>
 
-        <button class="module-card" data-go="vocabulary">
+        <button type="button" class="module-card" data-go="vocabulary">
           <div class="module-card-top">
             <div class="module-icon">❖</div>
             <span class="tag-chip">${allVocab.length} Kelime</span>
           </div>
-          <div class="module-title">B1–C1 Kelime Laboratuvarı</div>
-          <div class="module-desc">Oxford 5000 & AWL kelimeleri: 3D SRS kartlar, aktif yazarak hatırlama ve zamana karşı Hız Eşleştirme.</div>
+          <div class="module-title">Kelime Laboratuvarı</div>
+          <div class="module-desc">3D tekrar kartları, yazarak hatırlama, hız eşleştirme ve aranabilir sözlük.</div>
         </button>
 
-        <button class="module-card" data-go="cloze">
+        <button type="button" class="module-card" data-go="cloze">
           <div class="module-card-top">
             <div class="module-icon">◫</div>
-            <span class="tag-chip">${CLOZE_DATA.length} Cloze · ${ERROR_SPOTTING_DATA.length} Tuzak</span>
+            <span class="tag-chip">${CLOZE_DATA.length} Bağlam · ${ERROR_SPOTTING_DATA.length} Tuzak</span>
           </div>
-          <div class="module-title">Bağlam & Türkçe Tuzak Avı</div>
-          <div class="module-desc">Clozemaster tarzı bağlamda boşluk doldurma + Türklerin sık yaptığı false friend/edat hatalarını yakalama.</div>
+          <div class="module-title">Bağlam & Tuzak Avı</div>
+          <div class="module-desc">Cümle içi boşluk doldurma ve Türkçe kaynaklı yaygın hata yakalama.</div>
         </button>
 
-        <button class="module-card" data-go="expressions">
+        <button type="button" class="module-card" data-go="expressions">
           <div class="module-card-top">
             <div class="module-icon">✦</div>
             <span class="tag-chip">${EXPRESSIONS_DATA.length} Kalıp</span>
           </div>
-          <div class="module-title">Deyim, Phrasal Verb & Collocation</div>
-          <div class="module-desc">B1–C1 doğal ifadeler (come up with, stem from, hit the nail on the head, stark contrast) ve hızlı test.</div>
+          <div class="module-title">Deyim & Phrasal Verb</div>
+          <div class="module-desc">Günlük ve iş İngilizcesi için doğal B1–C1 ifadeler ve hızlı bağlam testi.</div>
         </button>
 
-        <button class="module-card" data-go="media">
+        <button type="button" class="module-card" data-go="media">
           <div class="module-card-top">
             <div class="module-icon">◎</div>
             <span class="tag-chip">${READINGS_DATA.length} Makale</span>
           </div>
-          <div class="module-title">Etkileşimli Okuma (Readlang)</div>
-          <div class="module-desc">Tıklanabilir sözlüklü B1–C1 makaleler (+ tek tıkla kartlarına ekle) ve okuduğunu anlama testleri.</div>
+          <div class="module-title">Okuma Atölyesi</div>
+          <div class="module-desc">Tıklanabilir sözlüklü B1–C1 makaleler ve okuduğunu anlama soruları.</div>
         </button>
 
-        <button class="module-card" data-go="studio">
+        <button type="button" class="module-card" data-go="studio">
           <div class="module-card-top">
-            <div class="module-icon">＋</div>
+            <div class="module-icon">📓</div>
             <span class="tag-chip">${state.customSentences.length + state.customVocab.length} Özel</span>
           </div>
-          <div class="module-title">Kendi Kartların & Rozetler</div>
-          <div class="module-desc">Kendi B1–C1 cümle veya kelimelerini ekle, başarımlarını incele ve verilerini JSON olarak yedekle.</div>
+          <div class="module-title">Defter, Kartlar & Rozetler</div>
+          <div class="module-desc">Hata defterin, kendi eklediğin kartlar, rozetlerin ve veri yedekleme.</div>
         </button>
       </div>
     </section>

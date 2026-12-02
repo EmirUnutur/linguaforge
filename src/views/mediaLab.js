@@ -37,32 +37,20 @@ export function renderMediaLabView(container, ctx) {
   const isSubmitted = !!mState.quizSubmitted[article.id];
 
   container.innerHTML = `
-    <div class="mode-toolbar" style="padding:0 2px;">
-      <div class="flex-row">
-        <span class="tag-chip accent">📖 Readlang Etkileşimli Okuma</span>
-        <span class="small muted">Vurgulu kelimelere dokun → anlamını gör ve kartlarına ekle</span>
-      </div>
+    <div class="unit-ribbon" role="tablist" aria-label="Okuma makaleleri">
+      ${visibleArticles
+        .map(
+          (a) => `
+        <button type="button" class="unit-ribbon-chip ${a.id === article.id ? 'active' : ''}" data-article="${esc(a.id)}">
+          <span class="level-badge level-${a.level}" style="padding:2px 7px;font-size:0.68rem;">${a.level}</span>
+          <span class="unit-ribbon-title">${esc(a.title)}</span>
+        </button>
+      `
+        )
+        .join('')}
     </div>
 
-    <div class="reader-layout">
-      <div class="article-list">
-        ${visibleArticles
-          .map(
-            (a) => `
-          <button type="button" class="article-nav-card ${a.id === article.id ? 'active' : ''}" data-article="${esc(a.id)}">
-            <div class="flex-between" style="margin-bottom:6px;">
-              ${levelBadge(a.level)}
-              <span class="small muted">${esc(a.readTime)}</span>
-            </div>
-            <div style="font-weight:700;font-size:0.9rem;line-height:1.35;">${esc(a.title)}</div>
-            <div class="small muted" style="margin-top:4px;">${esc(a.subtitle)}</div>
-          </button>
-        `
-          )
-          .join('')}
-      </div>
-
-      <div>
+    <div class="reader-editorial-stage">
         <article class="panel mb-16">
           <div class="flex-between mb-16">
             <div class="flex-row">
@@ -73,7 +61,7 @@ export function renderMediaLabView(container, ctx) {
           </div>
 
           <h2 style="font-family:var(--font-serif);font-size:1.75rem;margin:0 0 6px;line-height:1.25;">${esc(article.title)}</h2>
-          <p class="muted small" style="margin:0 0 20px;">${esc(article.subtitle)} · <strong>Vurgulu kelimelere tıklayarak incele</strong></p>
+          <p class="muted small" style="margin:0 0 20px;">${esc(article.subtitle)} · <strong>Vurgulu kelimelere dokunarak incele</strong></p>
 
           <div class="reader-prose">
             ${article.paragraphs.map((p) => `<p>${renderParagraphWithGlossary(p)}</p>`).join('')}
@@ -164,7 +152,6 @@ export function renderMediaLabView(container, ctx) {
             }
           </div>
         </section>
-      </div>
     </div>
   `;
 

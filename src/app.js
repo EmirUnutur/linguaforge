@@ -1,11 +1,15 @@
 /**
- * LinguaForge — Main Application Controller
+ * LinguaForge — Main Application Controller (iPadOS Navigation Rail Shell)
+ * Clean Dual-World Architecture:
+ *   - World 1: 'personal'  (B1 → C1 Kişisel Çalışma Stüdyosu)
+ *   - World 2: 'classroom' (3–8. Sınıf A1 → B1 Etkileşimli Ders Stüdyosu)
+ * Note: Seslendirme (TTS) içermez.
  */
 import { SENTENCES_DATA } from './data/sentences.js';
 import { VOCABULARY_DATA } from './data/vocabulary.js';
 import { EXPRESSIONS_DATA } from './data/expressions.js';
 import { TEACHER_BANDS } from './data/teacherCurriculum.js';
-import { loadState, saveState, awardXp, recordSrsReview, logErrorEntry, getRankInfo, getTodayXp } from './engine/storage.js';
+import { loadState, saveState, awardXp, recordSrsReview, logErrorEntry, getTodayXp } from './engine/storage.js';
 import { isCardDue } from './engine/srs.js';
 import { playSfx } from './engine/audio.js';
 import { esc, levelBadge } from './engine/ui.js';
@@ -17,33 +21,65 @@ import { renderExpressionsView } from './views/expressions.js';
 import { renderMediaLabView } from './views/mediaLab.js';
 import { renderSprintView } from './views/sprint.js';
 import { renderStudioView } from './views/studio.js';
-import { renderTeacherView, setTeacherBand, cleanupTeacherView } from './views/teacher.js';
+import {
+  renderTeacherView,
+  setTeacherBand,
+  setTeacherTab,
+  getTeacherNavState,
+  cleanupTeacherView,
+} from './views/teacher.js';
 
 const VIEW_META = {
-  dashboard: { title: 'Ana Panel', sub: 'Günlük hedeflerin, serin ve akıllı tekrar kuyruğun' },
-  sentences: { title: 'Cümle Çeviri Stüdyosu', sub: 'Türkçe → İngilizce çeviri, C1 dönüştürme, cümle kurma ve 3D SRS kartlar' },
-  vocabulary: { title: 'B1–C1 Kelime Laboratuvarı', sub: 'Oxford 3000/5000 & AWL söz varlığı, aktif hatırlama ve hız eşleştirme' },
-  cloze: { title: 'Bağlam & Türkçe Tuzak Avı', sub: 'Clozemaster tarzı boşluk doldurma ve Türkçe kaynaklı hata avı' },
-  expressions: { title: 'Deyim, Phrasal Verb & Collocation', sub: 'British Council & BBC Learning English doğal B1–C1 kalıpları' },
-  media: { title: 'Etkileşimli Okuma', sub: 'Readlang tarzı tıklanabilir sözlüklü B1–C1 makaleler ve anlama testleri' },
-  sprint: { title: 'Karma Sprint (10 Soru)', sub: 'Interleaving — Cloze, Kelime, Deyim ve Tuzak Avı karışık hızlı tekrar' },
-  studio: { title: 'Hata Defteri, Kartlar & Rozetler', sub: 'Otomatik hata analizi, kendi destelerin, rozetler ve tam yedekleme' },
-  teacher: { title: '3–8. Sınıf Ders Stüdyosu', sub: 'İlkokul & ortaokul (A1 → B1) etkileşimli öğrenme alanı' },
+  dashboard: { title: 'Ana Panel', icon: '◈', label: 'Panel' },
+  sentences: { title: 'Cümle Çeviri', icon: '⇄', label: 'Çeviri' },
+  vocabulary: { title: 'Kelime Kartları', icon: '❖', label: 'Kelime' },
+  cloze: { title: 'Bağlam & Tuzak', icon: '◫', label: 'Bağlam' },
+  expressions: { title: 'Deyim & Kalıplar', icon: '✦', label: 'Deyim' },
+  media: { title: 'Okuma Atölyesi', icon: '◎', label: 'Okuma' },
+  sprint: { title: 'Karma Sprint', icon: '⚡', label: 'Sprint' },
+  studio: { title: 'Defter & Kartlar', icon: '📓', label: 'Defter' },
+  teacher: { title: '3–8. Sınıf Dersleri', icon: '🏫', label: 'Ders' },
 };
+
+const PERSONAL_RAIL_ITEMS = [
+  { id: 'dashboard', icon: '◈', label: 'Panel', mobilePrimary: true },
+  { id: 'sentences', icon: '⇄', label: 'Çeviri', badgeKey: 'sentences', mobilePrimary: true },
+  { id: 'vocabulary', icon: '❖', label: 'Kelime', badgeKey: 'vocabulary', mobilePrimary: true },
+  { id: 'cloze', icon: '◫', label: 'Bağlam', mobilePrimary: true },
+  { id: 'expressions', icon: '✦', label: 'Deyim', mobilePrimary: false },
+  { id: 'media', icon: '◎', label: 'Okuma', mobilePrimary: false },
+  { id: 'sprint', icon: '⚡', label: 'Sprint', mobilePrimary: false },
+  { id: 'studio', icon: '📓', label: 'Defter', badgeKey: 'errors', mobilePrimary: false },
+];
+
+const CLASSROOM_RAIL_ITEMS = [
+  { id: 'plan', icon: '📖', label: 'Konu' },
+  { id: 'vocab', icon: '📚', label: 'Kelime', showRetryBadge: true },
+  { id: 'practice', icon: '🎲', label: 'Oyunlar' },
+  { id: 'speaking', icon: '💬', label: 'Konuşma' },
+  { id: 'board', icon: '🖍️', label: 'Tahta' },
+];
 
 const state = loadState();
 let currentView = 'dashboard';
 
+const appShell = document.getElementById('appShell');
 const viewContainer = document.getElementById('viewContainer');
-const topbarTitle = document.getElementById('topbarTitle');
-const topbarSubtitle = document.getElementById('topbarSubtitle');
-const sidebarStats = document.getElementById('sidebarStats');
+const railItemsEl = document.getElementById('railItems');
+const railWorldSwitchBtn = document.getElementById('railWorldSwitchBtn');
+const railWorldIcon = document.getElementById('railWorldIcon');
+const railWorldLabel = document.getElementById('railWorldLabel');
+const topbarContextEl = document.getElementById('topbarContext');
+const topbarClassroomActionsEl = document.getElementById('topbarClassroomActions');
+const topbarPersonalActionsEl = document.getElementById('topbarPersonalActions');
+const topbarXpChip = document.getElementById('topbarXpChip');
 const toastStack = document.getElementById('toastStack');
-const sidebar = document.getElementById('sidebar');
-const sidebarBackdrop = document.getElementById('sidebarBackdrop');
 const modalOverlay = document.getElementById('modalOverlay');
+const modalCard = document.getElementById('modalCard');
 const modalTitle = document.getElementById('modalTitle');
 const modalBody = document.getElementById('modalBody');
+const drawerEl = document.getElementById('classroomDrawer');
+const drawerBackdropEl = document.getElementById('drawerBackdrop');
 
 function getAllSentences() {
   return [...state.customSentences, ...SENTENCES_DATA];
@@ -61,7 +97,25 @@ function notify(message, variant = '') {
   el.className = `toast ${variant}`;
   el.textContent = message;
   toastStack.appendChild(el);
-  setTimeout(() => el.remove(), 2600);
+  setTimeout(() => el.remove(), 2500);
+}
+
+function openModal(title, html, { wide = false } = {}) {
+  modalTitle.textContent = title;
+  modalBody.innerHTML = html;
+  modalCard.classList.toggle('modal-wide', !!wide);
+  modalOverlay.classList.remove('hidden');
+  return modalBody;
+}
+
+function closeModal() {
+  modalOverlay.classList.add('hidden');
+  modalCard.classList.remove('modal-wide');
+}
+
+function closeDrawer() {
+  drawerEl.classList.add('hidden');
+  drawerBackdropEl.classList.add('hidden');
 }
 
 function applyThemeAndControls() {
@@ -74,34 +128,135 @@ function applyThemeAndControls() {
   });
 }
 
-function refreshChrome() {
-  const rank = getRankInfo(state.xp);
-  const todayXp = getTodayXp(state);
-  sidebarStats.innerHTML = `
-    <div class="mini-stat-row">
-      <span class="rank-pill">${rank.current.badge} ${rank.current.name}</span>
-      <span class="streak-chip">🔥 ${state.streak}</span>
-    </div>
-    <div class="xp-bar-track">
-      <div class="xp-bar-fill" style="width:${rank.progressPct}%"></div>
-    </div>
-    <div class="xp-meta">
-      <span>${state.xp} XP</span>
-      <span>Bugün: ${todayXp}/${state.dailyGoal}</span>
-    </div>
-  `;
+function renderRail() {
+  const isClassroom = currentView === 'teacher';
+  appShell.dataset.world = isClassroom ? 'classroom' : 'personal';
 
-  const dueSent = getAllSentences().filter((s) => isCardDue(state.srs[s.id])).length;
-  const dueVoc = getAllVocab().filter((v) => isCardDue(state.srs[v.id])).length;
+  if (isClassroom) {
+    const tNav = getTeacherNavState();
+    railItemsEl.innerHTML = CLASSROOM_RAIL_ITEMS.map((item) => {
+      const badge = item.showRetryBadge && tNav.retryCount ? `<span class="rail-badge">${tNav.retryCount}</span>` : '';
+      const active = tNav.activeTab === item.id;
+      return `
+        <button type="button" class="rail-item ${active ? 'active' : ''}" data-rail-ttab="${item.id}" aria-current="${active ? 'page' : 'false'}">
+          <span class="rail-icon" aria-hidden="true">${item.icon}</span>
+          <span class="rail-label">${item.label}</span>
+          ${badge}
+        </button>
+      `;
+    }).join('');
+
+    railWorldIcon.textContent = '🎓';
+    railWorldLabel.textContent = 'B1–C1';
+    railWorldSwitchBtn.title = 'Kişisel B1–C1 Çalışma Alanına Geç';
+
+    railItemsEl.querySelectorAll('[data-rail-ttab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        setTeacherTab(btn.dataset.railTtab);
+        playSfx('click', state.settings.sound);
+        renderTeacherView(viewContainer, buildContext(), { rebuild: false });
+        renderRail();
+      });
+    });
+  } else {
+    const badges = {
+      sentences: getAllSentences().filter((s) => isCardDue(state.srs[s.id])).length,
+      vocabulary: getAllVocab().filter((v) => isCardDue(state.srs[v.id])).length,
+      errors: (state.errorNotebook || []).length,
+    };
+
+    railItemsEl.innerHTML =
+      PERSONAL_RAIL_ITEMS.map((item) => {
+        const count = item.badgeKey ? badges[item.badgeKey] : 0;
+        const active = currentView === item.id;
+        return `
+          <button
+            type="button"
+            class="rail-item ${active ? 'active' : ''} ${item.mobilePrimary ? 'mobile-primary' : 'mobile-secondary'}"
+            data-rail-view="${item.id}"
+            aria-current="${active ? 'page' : 'false'}"
+          >
+            <span class="rail-icon" aria-hidden="true">${item.icon}</span>
+            <span class="rail-label">${item.label}</span>
+            ${count ? `<span class="rail-badge">${count}</span>` : ''}
+          </button>
+        `;
+      }).join('') +
+      `<button type="button" class="rail-item mobile-more-trigger" id="openMobileMoreBtn" aria-label="Diğer bölümler">
+        <span class="rail-icon" aria-hidden="true">⋯</span>
+        <span class="rail-label">Tümü</span>
+      </button>`;
+
+    railWorldIcon.textContent = '🏫';
+    railWorldLabel.textContent = '3–8. Sınıf';
+    railWorldSwitchBtn.title = '3–8. Sınıf Ders Stüdyosuna Geç';
+
+    railItemsEl.querySelectorAll('[data-rail-view]').forEach((btn) => {
+      btn.addEventListener('click', () => navigate(btn.dataset.railView));
+    });
+
+    railItemsEl.querySelector('#openMobileMoreBtn')?.addEventListener('click', openMobileMoreMenu);
+  }
+}
+
+function openMobileMoreMenu() {
   const errCount = (state.errorNotebook || []).length;
-  document.getElementById('badge-sentences').textContent = dueSent ? String(dueSent) : '';
-  document.getElementById('badge-vocabulary').textContent = dueVoc ? String(dueVoc) : '';
-  const errBadge = document.getElementById('badge-errors');
-  if (errBadge) errBadge.textContent = errCount ? String(errCount) : '';
+  const body = openModal(
+    'Bölümler & Alan Geçişi',
+    `
+      <div class="more-menu-grid">
+        <button type="button" class="more-menu-card highlight" data-mm-world="classroom">
+          <span class="more-menu-icon">🏫</span>
+          <div>
+            <strong>3–8. Sınıf Dersleri</strong>
+            <div class="small muted">A1 → B1 · 6 Sınıf · 54 Ünite</div>
+          </div>
+        </button>
+        ${PERSONAL_RAIL_ITEMS.filter((i) => !i.mobilePrimary)
+          .map(
+            (item) => `
+          <button type="button" class="more-menu-card ${currentView === item.id ? 'active' : ''}" data-mm-view="${item.id}">
+            <span class="more-menu-icon">${item.icon}</span>
+            <div>
+              <strong>${VIEW_META[item.id].title}${item.badgeKey === 'errors' && errCount ? ` (${errCount})` : ''}</strong>
+              <div class="small muted">B1 → C1 Çalışma</div>
+            </div>
+          </button>
+        `
+          )
+          .join('')}
+        <button type="button" class="more-menu-card" id="mmShortcutsBtn">
+          <span class="more-menu-icon">⌨</span>
+          <div>
+            <strong>Klavye Kısayolları</strong>
+            <div class="small muted">Hızlı çalışma tuşları</div>
+          </div>
+        </button>
+      </div>
+    `
+  );
 
-  document.querySelectorAll('#navList .nav-item').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.view === currentView);
+  body.querySelector('[data-mm-world="classroom"]')?.addEventListener('click', () => {
+    closeModal();
+    openTeacher();
   });
+  body.querySelectorAll('[data-mm-view]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      closeModal();
+      navigate(btn.dataset.mmView);
+    });
+  });
+  body.querySelector('#mmShortcutsBtn')?.addEventListener('click', () => {
+    openShortcutsModal();
+  });
+}
+
+function refreshChrome() {
+  const todayXp = getTodayXp(state);
+  if (topbarXpChip) {
+    topbarXpChip.textContent = `🔥 ${state.streak} · ${todayXp}/${state.dailyGoal} XP`;
+  }
+  renderRail();
 }
 
 function grantXp(amount, opts = {}) {
@@ -126,8 +281,9 @@ function logMistake(payload) {
   refreshChrome();
 }
 
-function openTeacher(bandId = null, unitId = null) {
+function openTeacher(bandId = null, unitId = null, tabId = null) {
   if (bandId) setTeacherBand(bandId, unitId);
+  if (tabId) setTeacherTab(tabId);
   navigate('teacher', { rebuild: true });
 }
 
@@ -143,12 +299,14 @@ function buildContext() {
     logMistake,
     notify,
     refreshChrome,
+    topbarContextEl,
+    topbarClassroomActionsEl,
+    drawerEl,
+    drawerBackdropEl,
+    openModal,
+    closeModal,
+    closeDrawer,
   };
-}
-
-function closeMobileSidebar() {
-  sidebar.classList.remove('open');
-  sidebarBackdrop.classList.remove('open');
 }
 
 function navigate(viewName, { rebuild = true } = {}) {
@@ -157,18 +315,24 @@ function navigate(viewName, { rebuild = true } = {}) {
   }
   if (currentView === 'teacher' && viewName !== 'teacher') {
     cleanupTeacherView();
+    closeDrawer();
   }
   currentView = VIEW_META[viewName] ? viewName : 'dashboard';
-  closeMobileSidebar();
+  const isClassroom = currentView === 'teacher';
 
-  const meta = VIEW_META[currentView];
-  topbarTitle.textContent = meta.title;
-  topbarSubtitle.textContent = meta.sub;
-  const globalFilterEl = document.getElementById('globalLevelFilter');
-  if (globalFilterEl) {
-    globalFilterEl.style.display = currentView === 'teacher' ? 'none' : '';
+  topbarPersonalActionsEl.style.display = isClassroom ? 'none' : 'flex';
+  topbarClassroomActionsEl.style.display = isClassroom ? 'flex' : 'none';
+
+  if (!isClassroom) {
+    const meta = VIEW_META[currentView];
+    topbarContextEl.innerHTML = `
+      <div class="topbar-personal-heading">
+        <h1 class="topbar-title">${esc(meta.title)}</h1>
+        <button type="button" class="world-inline-pill" id="topbarJumpClassroomBtn">🏫 3–8. Sınıf →</button>
+      </div>
+    `;
+    topbarContextEl.querySelector('#topbarJumpClassroomBtn')?.addEventListener('click', () => openTeacher());
   }
-  refreshChrome();
 
   const ctx = buildContext();
   if (currentView === 'dashboard') renderDashboard(viewContainer, ctx);
@@ -181,156 +345,105 @@ function navigate(viewName, { rebuild = true } = {}) {
   else if (currentView === 'studio') renderStudioView(viewContainer, ctx);
   else if (currentView === 'teacher') renderTeacherView(viewContainer, ctx, { rebuild });
 
+  refreshChrome();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-function openMethodologyModal() {
-  modalTitle.textContent = '⌨️ Kısayollar, İlham Alınan Platformlar & Müfredat Kaynakları';
-  modalBody.innerHTML = `
-    <div style="display:flex;flex-direction:column;gap:16px;">
-      <div>
-        <h4 style="margin:0 0 8px;">Klavye Kısayolları</h4>
+function openShortcutsModal() {
+  openModal(
+    '⌨️ Klavye Kısayolları',
+    `
+      <div style="display:flex;flex-direction:column;gap:14px;">
         <div class="flex-row" style="gap:10px;">
+          <span class="tag-chip"><span class="kbd">Cmd/Ctrl + K</span> Hızlı Arama</span>
           <span class="tag-chip"><span class="kbd">Space</span> 3D Kartı Çevir</span>
-          <span class="tag-chip"><span class="kbd">1</span>–<span class="kbd">4</span> SM-2 Zorluk Puanla</span>
+          <span class="tag-chip"><span class="kbd">1</span>–<span class="kbd">4</span> Zorluk Puanla</span>
           <span class="tag-chip"><span class="kbd">Enter</span> Çeviriyi Kontrol Et</span>
           <span class="tag-chip"><span class="kbd">Esc</span> Pencereyi Kapat</span>
         </div>
+        <p class="small muted" style="margin:0;">
+          Sol gezinme rayından (dikey tablet/telefonda alt çubuktan) tüm bölümler arasında tek dokunuşla geçiş yapabilir; üst şeritten sınıf ve ünite değiştirebilirsiniz.
+        </p>
       </div>
-
-      <div>
-        <h4 style="margin:0 0 8px;">Araştırılan & İlham Alınan Platform Mekanikleri</h4>
-        <ul style="margin:0;padding-left:18px;font-size:0.88rem;line-height:1.65;color:var(--ink-secondary);">
-          <li><strong>Anki:</strong> SM-2 aralıklı tekrar (SRS) algoritması ve kendi kartını ekleme stüdyosu.</li>
-          <li><strong>Lingvist & Clozemaster:</strong> Bağlam içinde boşluk doldurma (Cloze) ve anlık kelime odaklı geri bildirim.</li>
-          <li><strong>Quizlet:</strong> Zamana karşı refleks geliştiren Hız Eşleştirme (Match Arena) oyunu.</li>
-          <li><strong>Readlang:</strong> Gerçek makaleler okurken bilinmeyen kelimeye tıklayıp tek tıkla SRS destesine kaydetme.</li>
-          <li><strong>Busuu & Test-English:</strong> B1 → C1 CEFR yapısal gramer merdiveni ve okuduğunu anlama testleri.</li>
-        </ul>
-      </div>
-
-      <div>
-        <h4 style="margin:0 0 8px;">Kullanılan Akademik & Eğitim Kaynak Çerçeveleri</h4>
-        <ul style="margin:0;padding-left:18px;font-size:0.88rem;line-height:1.65;color:var(--ink-secondary);">
-          <li><strong>Oxford 3000 (B1) & Oxford 5000 (B2–C1):</strong> Yüksek frekanslı orta-ileri seviye kelimeler ve doğal collocation'lar.</li>
-          <li><strong>Academic Word List (AWL):</strong> Akademik ve profesyonel İngilizcede en çok geçen fiil/sıfatlar (<em>allocate, empirical, mitigate, substantiate...</em>).</li>
-          <li><strong>Cambridge CEFR B1–C1 & Error Corpus:</strong> Mixed conditionals, devrik yapılar (inversion), cleft cümleler ve Türk öğrencilere özgü L1 hataları (<em>discuss about, control/check, actually/currently</em>).</li>
-          <li><strong>British Council & BBC Learning English:</strong> Gerçek konuşma ve iş İngilizcesi deyimleri ve phrasal verb kalıpları.</li>
-        </ul>
-      </div>
-    </div>
-  `;
-  modalOverlay.classList.remove('hidden');
+    `
+  );
 }
 
-// Event Listeners
-document.querySelectorAll('#navList .nav-item').forEach((btn) => {
-  btn.addEventListener('click', () => navigate(btn.dataset.view));
-});
-
-document.querySelectorAll('#globalLevelFilter .seg-btn').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    state.settings.levelFilter = btn.dataset.level;
-    saveState(state);
-    applyThemeAndControls();
-    playSfx('click', state.settings.sound);
-    navigate(currentView, { rebuild: true });
-  });
-});
-
-document.getElementById('soundToggleBtn').addEventListener('click', () => {
-  state.settings.sound = !state.settings.sound;
-  saveState(state);
-  applyThemeAndControls();
-});
-
-document.getElementById('themeToggleBtn').addEventListener('click', () => {
-  state.settings.theme = state.settings.theme === 'dark' ? 'light' : 'dark';
-  saveState(state);
-  applyThemeAndControls();
-});
-
-document.getElementById('openSidebarBtn').addEventListener('click', () => {
-  sidebar.classList.add('open');
-  sidebarBackdrop.classList.add('open');
-});
-document.getElementById('closeSidebarBtn').addEventListener('click', closeMobileSidebar);
-sidebarBackdrop.addEventListener('click', closeMobileSidebar);
-
 function openGlobalSearchModal() {
-  modalTitle.textContent = '🔍 Hızlı Arama — Kelime, Cümle, Kalıp & Sınıf Üniteleri';
-  modalBody.innerHTML = `
-    <input type="search" class="text-input full-width" id="globalSearchInput" placeholder="İngilizce/Türkçe kelime, gramer veya sınıf ünitesi ara (ör. mitigate, inversion, LGS, pharmacy)..." autocomplete="off" />
-    <div class="search-result-list mt-12" id="globalSearchResults">
-      <div class="small muted">En az 2 karakter yazarak 527 B1–C1 içerik, 54 MEB ünitesi ve 432 sınıf kelimesi içinde anında ara.</div>
-    </div>
-  `;
-  modalOverlay.classList.remove('hidden');
+  const body = openModal(
+    '🔍 Hızlı Arama — Sınıf, Ünite, Kelime & Cümle',
+    `
+      <input type="search" class="text-input full-width" id="globalSearchInput" placeholder="Sınıf, ünite veya kelime ara (ör. 5. sınıf, planets, ruler, mitigate)..." autocomplete="off" />
+      <div class="search-result-list mt-12" id="globalSearchResults">
+        <div class="small muted">54 ünite, 432 sınıf kelimesi ve 527 B1–C1 kartı içinde anında ara.</div>
+      </div>
+    `
+  );
 
-  const input = document.getElementById('globalSearchInput');
-  const resultsEl = document.getElementById('globalSearchResults');
+  const input = body.querySelector('#globalSearchInput');
+  const resultsEl = body.querySelector('#globalSearchResults');
   setTimeout(() => input?.focus(), 20);
 
   const renderResults = (raw) => {
     const q = raw.trim().toLowerCase();
     if (q.length < 2) {
-      resultsEl.innerHTML = `<div class="small muted">Örnek aramalar: <code>mitigate</code>, <code>inversion</code>, <code>friendship</code>, <code>planets</code>, <code>democracy</code>, <code>pharmacy</code></div>`;
+      resultsEl.innerHTML = `<div class="small muted">Örnekler: <code>ruler</code>, <code>3. sınıf</code>, <code>planets</code>, <code>democracy</code>, <code>mitigate</code></div>`;
       return;
     }
 
     const hits = [];
-    for (const w of getAllVocab()) {
-      if (w.word.toLowerCase().includes(q) || w.tr.toLowerCase().includes(q)) {
-        hits.push({ kind: 'Kelime (B1–C1)', level: w.level, title: `${w.word} — ${w.tr}`, sub: w.exampleEn, action: () => navigate('vocabulary') });
-      }
-      if (hits.length >= 5) break;
-    }
-    for (const s of getAllSentences()) {
-      if (s.en.toLowerCase().includes(q) || s.tr.toLowerCase().includes(q) || s.grammarTag.toLowerCase().includes(q)) {
-        hits.push({ kind: 'Cümle', level: s.level, title: s.en, sub: `🇹🇷 ${s.tr} · (${s.grammarTag})`, action: () => navigate('sentences') });
-      }
-      if (hits.length >= 9) break;
-    }
-    for (const e of EXPRESSIONS_DATA) {
-      if (e.en.toLowerCase().includes(q) || e.tr.toLowerCase().includes(q)) {
-        hits.push({ kind: 'Kalıp', level: e.level, title: `${e.en} — ${e.tr}`, sub: e.exampleEn, action: () => navigate('expressions') });
-      }
-      if (hits.length >= 12) break;
-    }
     for (const b of TEACHER_BANDS) {
       for (const u of b.units) {
         if (
           u.title.toLowerCase().includes(q) ||
           u.trTitle.toLowerCase().includes(q) ||
-          (u.mebTag && u.mebTag.toLowerCase().includes(q)) ||
           b.shortLabel.toLowerCase().includes(q)
         ) {
           hits.push({
-            kind: `MEB · ${b.shortLabel}`,
+            kind: `${b.shortLabel} · Ünite ${u.number}`,
             level: b.cefr,
-            title: `${u.emoji} Ünite ${u.number}: ${u.title} (${u.trTitle})`,
-            sub: u.grammarBoard.title,
-            action: () => openTeacher(b.id, u.id),
+            title: `${u.emoji} ${u.title} (${u.trTitle})`,
+            sub: u.grammarBoard.title.replace(/^Tahta Özeti:\s*/i, ''),
+            action: () => openTeacher(b.id, u.id, 'plan'),
           });
         }
       }
       for (const fc of b.flashcards) {
         if (fc.en.toLowerCase().includes(q) || fc.tr.toLowerCase().includes(q)) {
           hits.push({
-            kind: `MEB Kelime · ${b.shortLabel}`,
+            kind: `${b.shortLabel} Kelime`,
             level: b.cefr,
             title: `${fc.emoji} ${fc.en} — ${fc.tr}`,
             sub: fc.example,
-            action: () => openTeacher(b.id, fc.unitId),
+            action: () => openTeacher(b.id, fc.unitId, 'vocab'),
           });
-          if (hits.length >= 20) break;
+          if (hits.length >= 12) break;
         }
+      }
+      if (hits.length >= 14) break;
+    }
+
+    for (const w of getAllVocab()) {
+      if (w.word.toLowerCase().includes(q) || w.tr.toLowerCase().includes(q)) {
+        hits.push({ kind: 'B1–C1 Kelime', level: w.level, title: `${w.word} — ${w.tr}`, sub: w.exampleEn, action: () => navigate('vocabulary') });
+      }
+      if (hits.length >= 18) break;
+    }
+    for (const s of getAllSentences()) {
+      if (s.en.toLowerCase().includes(q) || s.tr.toLowerCase().includes(q) || s.grammarTag.toLowerCase().includes(q)) {
+        hits.push({ kind: 'B1–C1 Cümle', level: s.level, title: s.en, sub: `🇹🇷 ${s.tr}`, action: () => navigate('sentences') });
       }
       if (hits.length >= 20) break;
     }
+    for (const e of EXPRESSIONS_DATA) {
+      if (e.en.toLowerCase().includes(q) || e.tr.toLowerCase().includes(q)) {
+        hits.push({ kind: 'B1–C1 Kalıp', level: e.level, title: `${e.en} — ${e.tr}`, sub: e.exampleEn, action: () => navigate('expressions') });
+      }
+      if (hits.length >= 22) break;
+    }
 
     if (!hits.length) {
-      resultsEl.innerHTML = `<div class="small muted">“${esc(raw)}” için eşleşen kayıt bulunamadı.</div>`;
+      resultsEl.innerHTML = `<div class="small muted">“${esc(raw)}” için sonuç bulunamadı.</div>`;
       return;
     }
 
@@ -353,7 +466,7 @@ function openGlobalSearchModal() {
     resultsEl.querySelectorAll('[data-sres]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const hit = hits[Number(btn.dataset.sres)];
-        modalOverlay.classList.add('hidden');
+        closeModal();
         hit?.action();
       });
     });
@@ -362,12 +475,52 @@ function openGlobalSearchModal() {
   input?.addEventListener('input', (e) => renderResults(e.target.value));
 }
 
-document.getElementById('openSearchBtn')?.addEventListener('click', openGlobalSearchModal);
-document.getElementById('openShortcutsBtn').addEventListener('click', openMethodologyModal);
-document.getElementById('closeModalBtn').addEventListener('click', () => modalOverlay.classList.add('hidden'));
-modalOverlay.addEventListener('click', (e) => {
-  if (e.target === modalOverlay) modalOverlay.classList.add('hidden');
+// Shell Event Listeners
+document.getElementById('brandHomeBtn')?.addEventListener('click', () => {
+  if (currentView === 'teacher') {
+    setTeacherTab('plan');
+    renderTeacherView(viewContainer, buildContext(), { rebuild: false });
+    renderRail();
+  } else {
+    navigate('dashboard');
+  }
 });
+
+railWorldSwitchBtn?.addEventListener('click', () => {
+  playSfx('click', state.settings.sound);
+  if (currentView === 'teacher') navigate('dashboard');
+  else openTeacher();
+});
+
+document.querySelectorAll('#globalLevelFilter .seg-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    state.settings.levelFilter = btn.dataset.level;
+    saveState(state);
+    applyThemeAndControls();
+    playSfx('click', state.settings.sound);
+    navigate(currentView, { rebuild: true });
+  });
+});
+
+document.getElementById('soundToggleBtn')?.addEventListener('click', () => {
+  state.settings.sound = !state.settings.sound;
+  saveState(state);
+  applyThemeAndControls();
+});
+
+document.getElementById('themeToggleBtn')?.addEventListener('click', () => {
+  state.settings.theme = state.settings.theme === 'dark' ? 'light' : 'dark';
+  saveState(state);
+  applyThemeAndControls();
+});
+
+document.getElementById('openSearchBtn')?.addEventListener('click', openGlobalSearchModal);
+document.getElementById('openShortcutsBtn')?.addEventListener('click', openShortcutsModal);
+document.getElementById('closeModalBtn')?.addEventListener('click', closeModal);
+modalOverlay?.addEventListener('click', (e) => {
+  if (e.target === modalOverlay) closeModal();
+});
+drawerBackdropEl?.addEventListener('click', closeDrawer);
 
 // Global Keyboard Shortcuts
 document.addEventListener('keydown', (e) => {
@@ -376,9 +529,15 @@ document.addEventListener('keydown', (e) => {
     openGlobalSearchModal();
     return;
   }
-  if (e.key === 'Escape' && !modalOverlay.classList.contains('hidden')) {
-    modalOverlay.classList.add('hidden');
-    return;
+  if (e.key === 'Escape') {
+    if (!modalOverlay.classList.contains('hidden')) {
+      closeModal();
+      return;
+    }
+    if (!drawerEl.classList.contains('hidden')) {
+      closeDrawer();
+      return;
+    }
   }
   const tag = document.activeElement?.tagName;
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;

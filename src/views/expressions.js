@@ -91,7 +91,7 @@ export function renderExpressionsView(container, ctx, { rebuild = true } = {}) {
                 ${levelBadge(card.level)}
                 <span class="tag-chip accent">${TYPE_LABELS[card.type]}</span>
               </div>
-              <span class="small muted">British Council / BBC Style</span>
+              <span class="small muted">Doğal Kullanım</span>
             </div>
 
             <div class="card-center-body">
@@ -112,7 +112,7 @@ export function renderExpressionsView(container, ctx, { rebuild = true } = {}) {
                 ${levelBadge(card.level)}
                 <span class="tag-chip accent">${TYPE_LABELS[card.type]}</span>
               </div>
-              <span class="small muted">British Council / BBC Style</span>
+              <span class="small muted">Doğal Kullanım</span>
             </div>
 
             <div class="card-center-body" style="padding:14px 0;">

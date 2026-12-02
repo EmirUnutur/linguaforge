@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#185E4E" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="LinguaForge" />
-  <title>LinguaForge — B1 → C1 İngilizce Ustalık Stüdyosu</title>
+  <title>LinguaForge — İngilizce Öğrenme Stüdyosu</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="manifest" href="manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -15,109 +15,56 @@
   <link rel="stylesheet" href="styles/main.css" />
 </head>
 <body>
-  <div class="app-shell">
-    <!-- Left Navigation Sidebar -->
-    <aside class="sidebar" id="sidebar">
-      <div class="brand">
-        <div class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 32 32" fill="none">
-            <rect x="2" y="2" width="28" height="28" rx="9" fill="currentColor" opacity="0.12"/>
-            <path d="M9 22V10h4.2c3.2 0 5.3 1.8 5.3 4.6 0 2.9-2.1 4.8-5.3 4.8H11.8V22H9zm2.8-5h1.3c1.6 0 2.5-.8 2.5-2.3 0-1.5-.9-2.2-2.5-2.2h-1.3V17z" fill="currentColor"/>
-            <circle cx="22.5" cy="20.5" r="2.5" fill="var(--accent-gold)"/>
-          </svg>
-        </div>
-        <div>
-          <div class="brand-name">LinguaForge</div>
-          <div class="brand-sub">B1 → C1 Mastery Studio</div>
-        </div>
-        <button class="icon-btn mobile-only" id="closeSidebarBtn" aria-label="Menüyü kapat">✕</button>
-      </div>
+  <div class="app-shell" id="appShell">
+    <!-- iPadOS Navigation Rail (Left 76px on Tablet Landscape & Desktop · Bottom Bar on Portrait & Mobile) -->
+    <aside class="nav-rail" id="navRail" aria-label="Ana gezinme">
+      <button type="button" class="rail-brand" id="brandHomeBtn" title="LinguaForge Ana Sayfa" aria-label="LinguaForge Ana Sayfa">
+        <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect x="2" y="2" width="28" height="28" rx="9" fill="currentColor" opacity="0.14"/>
+          <path d="M9 22V10h4.2c3.2 0 5.3 1.8 5.3 4.6 0 2.9-2.1 4.8-5.3 4.8H11.8V22H9zm2.8-5h1.3c1.6 0 2.5-.8 2.5-2.3 0-1.5-.9-2.2-2.5-2.2h-1.3V17z" fill="currentColor"/>
+          <circle cx="22.5" cy="20.5" r="2.5" fill="var(--accent-gold)"/>
+        </svg>
+      </button>
 
-      <!-- Mini Gamification Card -->
-      <div class="sidebar-stats" id="sidebarStats"></div>
+      <!-- Context-Aware Rail Stops (Rendered dynamically for 3–8. Sınıf vs B1–C1) -->
+      <nav class="rail-items" id="railItems" aria-label="Bölümler"></nav>
 
-      <!-- Primary Navigation -->
-      <nav class="nav-list" id="navList" aria-label="Ana menü">
-        <button class="nav-item active" data-view="dashboard">
-          <span class="nav-icon">◈</span>
-          <span class="nav-label">Ana Panel</span>
-        </button>
-        <button class="nav-item" data-view="sentences">
-          <span class="nav-icon">⇄</span>
-          <span class="nav-label">Cümle Çeviri</span>
-          <span class="nav-badge" id="badge-sentences"></span>
-        </button>
-        <button class="nav-item" data-view="vocabulary">
-          <span class="nav-icon">❖</span>
-          <span class="nav-label">Kelime Kartları</span>
-          <span class="nav-badge" id="badge-vocabulary"></span>
-        </button>
-        <button class="nav-item" data-view="cloze">
-          <span class="nav-icon">◫</span>
-          <span class="nav-label">Bağlam & Tuzak Avı</span>
-        </button>
-        <button class="nav-item" data-view="expressions">
-          <span class="nav-icon">✦</span>
-          <span class="nav-label">Deyim & Phrasal Verb</span>
-        </button>
-        <button class="nav-item" data-view="media">
-          <span class="nav-icon">◎</span>
-          <span class="nav-label">Etkileşimli Okuma</span>
-        </button>
-        <button class="nav-item" data-view="sprint">
-          <span class="nav-icon">⚡</span>
-          <span class="nav-label">Karma Sprint</span>
-        </button>
-        <button class="nav-item" data-view="studio">
-          <span class="nav-icon">📓</span>
-          <span class="nav-label">Hata Defteri & Kartlar</span>
-          <span class="nav-badge" id="badge-errors"></span>
-        </button>
-
-        <div class="nav-divider"></div>
-        <button class="nav-item nav-item-teacher" data-view="teacher">
-          <span class="nav-icon">🏫</span>
-          <span class="nav-label">3–8. Sınıf Dersleri</span>
-          <span class="nav-badge teacher-badge">A1–B1</span>
-        </button>
-      </nav>
-
-      <div class="sidebar-footer">
-        <div class="source-pill">
-          <span>Oxford 5000 · AWL · CEFR</span>
-        </div>
-        <button class="ghost-btn full-width" id="openShortcutsBtn">
-          <span>⌨</span> Kısayollar & Metodoloji
+      <!-- Bottom World Switcher (Desktop & Landscape Tablet) -->
+      <div class="rail-footer">
+        <button type="button" class="rail-world-btn" id="railWorldSwitchBtn" title="Çalışma alanı değiştir">
+          <span class="rail-icon" id="railWorldIcon">🏫</span>
+          <span class="rail-label" id="railWorldLabel">3–8. Sınıf</span>
         </button>
       </div>
     </aside>
 
-    <!-- Mobile Backdrop -->
-    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
-
     <!-- Main Workspace -->
     <div class="main-area">
-      <header class="topbar">
-        <div class="topbar-left">
-          <button class="icon-btn mobile-only" id="openSidebarBtn" aria-label="Menüyü aç">☰</button>
-          <div class="page-heading">
-            <h1 id="topbarTitle">Ana Panel</h1>
-            <span class="page-subtitle" id="topbarSubtitle">Günlük hedeflerin ve akıllı tekrar kuyruğun</span>
-          </div>
+      <!-- Single 56px Contextual Top Strip -->
+      <header class="topbar" id="topbar">
+        <div class="topbar-context" id="topbarContext">
+          <h1 class="topbar-title" id="topbarTitle">Ana Panel</h1>
         </div>
 
         <div class="topbar-controls">
-          <!-- Global CEFR Filter -->
-          <div class="segmented-control" id="globalLevelFilter" role="group" aria-label="CEFR seviye filtresi">
-            <button class="seg-btn active" data-level="ALL">Tümü</button>
-            <button class="seg-btn" data-level="B1">B1</button>
-            <button class="seg-btn" data-level="B2">B2</button>
-            <button class="seg-btn" data-level="C1">C1</button>
+          <!-- Classroom Contextual Actions Slot (Stars + Utility Drawer Button) -->
+          <div class="topbar-classroom-actions" id="topbarClassroomActions"></div>
+
+          <!-- Personal Mode Controls (CEFR Level Filter + Compact XP Pill) -->
+          <div class="topbar-personal-actions" id="topbarPersonalActions">
+            <span class="topbar-xp-chip" id="topbarXpChip" title="Seri ve toplam XP">🔥 0 · 0 XP</span>
+            <div class="segmented-control" id="globalLevelFilter" role="group" aria-label="CEFR seviye filtresi">
+              <button type="button" class="seg-btn active" data-level="ALL">Tümü</button>
+              <button type="button" class="seg-btn" data-level="B1">B1</button>
+              <button type="button" class="seg-btn" data-level="B2">B2</button>
+              <button type="button" class="seg-btn" data-level="C1">C1</button>
+            </div>
           </div>
 
-          <button class="icon-btn" id="openSearchBtn" title="Hızlı Arama (Cmd/Ctrl + K)" aria-label="Hızlı Arama">🔍</button>
-          <button class="icon-btn" id="soundToggleBtn" title="Arayüz ses efektleri">🔊</button>
-          <button class="icon-btn" id="themeToggleBtn" title="Tema değiştir">◐</button>
+          <button type="button" class="icon-btn" id="openSearchBtn" title="Hızlı Arama (Cmd/Ctrl + K)" aria-label="Hızlı Arama">🔍</button>
+          <button type="button" class="icon-btn" id="soundToggleBtn" title="Ses efektleri" aria-label="Ses efektleri">🔊</button>
+          <button type="button" class="icon-btn" id="themeToggleBtn" title="Tema değiştir" aria-label="Tema değiştir">◐</button>
+          <button type="button" class="icon-btn desktop-only-btn" id="openShortcutsBtn" title="Klavye kısayolları" aria-label="Klavye kısayolları">⌨</button>
         </div>
       </header>
 
@@ -125,15 +72,19 @@
     </div>
   </div>
 
+  <!-- Right Slide-Over Classroom Utility Drawer (Progressive Disclosure) -->
+  <div class="drawer-backdrop hidden" id="drawerBackdrop"></div>
+  <aside class="classroom-drawer hidden" id="classroomDrawer" role="dialog" aria-modal="true" aria-label="Ders araçları ve öğrenci özeti"></aside>
+
   <!-- Floating Toasts & XP Popups -->
   <div class="toast-stack" id="toastStack" aria-live="polite"></div>
 
-  <!-- Modal Layer -->
+  <!-- Modal Layer (Curriculum Picker, Global Search, Mobile More Sheet, Shortcuts) -->
   <div class="modal-overlay hidden" id="modalOverlay" role="dialog" aria-modal="true">
     <div class="modal-card" id="modalCard">
       <div class="modal-header">
         <h3 id="modalTitle">Detay</h3>
-        <button class="icon-btn" id="closeModalBtn" aria-label="Kapat">✕</button>
+        <button type="button" class="icon-btn" id="closeModalBtn" aria-label="Kapat">✕</button>
       </div>
       <div class="modal-body" id="modalBody"></div>
     </div>
